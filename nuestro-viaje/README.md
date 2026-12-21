@@ -1,6 +1,6 @@
 # Nuestro Viaje
 
-Juego PWA interactivo (estilo animación Ghibli) sobre el tiempo juntos. Sin dependencias: todo se dibuja por código en un canvas, el sonido se genera con WebAudio y funciona sin conexión.
+Juego PWA interactivo, con fondos pintados por código (acuarela, grano de papel) y un acertijo por capítulo (campanas, faroles, combinación, parejas de espíritus, constelación) sobre el tiempo juntos. Sin dependencias: todo se dibuja por código en un canvas, el sonido se genera con WebAudio y funciona sin conexión.
 
 ## Personalizar
 Edita `config.js`: nombres, fecha de inicio, los recuerdos de cada capítulo (texto, fecha y foto opcional en `fotos/`) y la carta final.
