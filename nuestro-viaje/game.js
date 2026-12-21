@@ -47,10 +47,10 @@ const S = {
   p: { x: 140, y: GROUND, vy: 0, dir: 1, ph: 0, moving: false, ground: true },
   g: { x: 100, y: GROUND, dir: 1, ph: 0 },
   keys: {}, ptr: null, orbs: [], lanterns: [], sprites: [], decor: [], found: 0,
-  save: JSON.parse(localStorage.getItem("nv-save") || '{"chap":0,"found":[]}'), foundSet: new Set(),
+  save: (() => { try { return JSON.parse(localStorage.getItem("nv-save") || '{"chap":0,"found":[]}'); } catch (e) { return { chap: 0, found: [] }; } })(), foundSet: new Set(),
   gate: { x: WORLD - 160, open: false }, particles: []
 };
-const saveGame = () => localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, found: [...S.foundSet] }));
+const saveGame = () => { try { localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, found: [...S.foundSet] })); } catch (e) {} };
 
 // ───────────── Tema ─────────────
 const ACC = { agua: "#ffffff", faroles: "#ffcf7a", banos: "#ffd27a", bosque: "#c8ff9a", estrellas: "#fff2b8" };
