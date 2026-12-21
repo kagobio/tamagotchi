@@ -352,7 +352,7 @@ function drawGate(T, id) {
 function render() {
   const d = S.dpr; ctx.setTransform(S.scale * d, 0, 0, S.scale * d, 0, 0);
   if (!Paint.sky) return;
-  if (S.mode === "title") { drawTitleBg(); return; }
+  if (S.mode === "title" || !S.puzzle) { drawTitleBg(); return; }
   const id = temaId();
   Paint.drawSky(ctx, S); Paint.drawClouds(ctx, S); LIVE[id](); drawGround(id);
   ctx.save(); ctx.translate(-S.cam, 0);
@@ -383,7 +383,7 @@ function drawTitleBg() {
 
 // ───────────── Bucle ─────────────
 let last = performance.now();
-function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(loop); }
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; try { update(dt); render(); } catch (e) { console.error(e); } requestAnimationFrame(loop); }
 
 // título
 $("tKicker").textContent = CFG.ellaNombre + " & " + CFG.tuNombre;
