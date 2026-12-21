@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1030">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Nuestro Viaje</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hudChap"></div>
+  <div id="hudCount"></div>
+</div>
+<button id="mute" class="hidden" aria-label="Sonido">♪</button>
+<div id="hint" class="hidden"></div>
+
+<div id="title" class="screen">
+  <div class="titlebox">
+    <p class="kicker" id="tKicker"></p>
+    <h1 id="tTitle"></h1>
+    <p class="sub" id="tSub"></p>
+    <button id="btnStart" class="btn">Comenzar el viaje</button>
+    <button id="btnContinue" class="btn ghost hidden">Continuar</button>
+    <p class="tiny">Mejor en horizontal · con sonido</p>
+  </div>
+</div>
+
+<div id="chapter" class="screen hidden">
+  <div class="chapbox">
+    <p class="kicker" id="cNum"></p>
+    <h2 id="cTitle"></h2>
+    <p class="sub" id="cSub"></p>
+  </div>
+</div>
+
+<div id="card" class="screen hidden">
+  <div class="card">
+    <img id="cardImg" alt="" class="hidden">
+    <p class="kicker" id="cardDate"></p>
+    <h3 id="cardTitle"></h3>
+    <p id="cardText"></p>
+    <button id="cardOk" class="btn">Guardar en el corazón</button>
+  </div>
+</div>
+
+<div id="final" class="screen hidden">
+  <div class="card wide">
+    <p class="kicker">Hemos caminado juntos</p>
+    <div id="clock"></div>
+    <p id="letter"></p>
+    <button id="btnAgain" class="btn ghost">Volver a empezar</button>
+  </div>
+</div>
+
+<div id="fade"></div>
+<script src="config.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
