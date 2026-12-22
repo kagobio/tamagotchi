@@ -1,6 +1,6 @@
 # Nuestro Viaje
 
-Juego PWA sobre una historia de pareja: seis capítulos (Madrid, en moto, Granada, Legazpi, Dolomitas y casa) por calles en 3D, con ocho minijuegos. Sin servidor: gráficos con canvas y WebGL, música generada con WebAudio y funciona sin conexión.
+Juego PWA sobre una historia de pareja: nueve capítulos (Madrid, la primera cita, en moto, el desayuno, Granada, Legazpi, Dolomitas, una boda y casa) por lugares recreados en 3D, con once minijuegos. Sin servidor: gráficos con canvas y WebGL, música generada con WebAudio y funciona sin conexión.
 
 ## Personalizar
 `config.js` lleva textos de ejemplo. Para los de verdad crea `historia.js` (git lo ignora, así no se publica) con `window.HISTORIA = { inicio, titulo, subtitulo, gatos, capitulos, cartaFinal }`. Las fotos van en `fotos/`, también ignorada.
@@ -12,7 +12,7 @@ Juego PWA sobre una historia de pareja: seis capítulos (Madrid, en moto, Granad
 ```sh
 cd nuestro-viaje && python3 -m http.server 8080
 ```
-Para saltar a un capítulo: `?cap=2` (0 a 5).
+Para saltar a un capítulo: `?cap=2` (0 a 8).
 
 ## Instalar en el móvil
 Súbelo a un hosting estático con HTTPS y, en el móvil, «Añadir a pantalla de inicio».
@@ -38,12 +38,18 @@ El modelo y sus texturas están en `personajes/`, que no se sube al repositorio.
 
 ## Minijuegos
 
-`retos.js`: metro (girar vías), cuadros (recomponerlos), moto (carrera nocturna en 3D), guitarra (ritmo), torre (apilar cajas), curvas (puerto de montaña en furgoneta; la carretera se dobla en el sombreador de vértices) y gatos (reflejos). Comparten portada, cuenta atrás y estrellas. Cada uno es un objeto con `nueva`, `toca`, `tecla`, `update` y `draw`. Qué juego guarda cada recuerdo se decide en `RETO`, en `game.js`.
+`retos.js`: metro (girar vías), brindis (servir hasta la marca y chocar las copas), cuadros (recomponerlos), moto (Madrid de noche), churros (sacarlos en su punto), guitarra (ritmo), torre (apilar cajas), curvas (puerto de montaña en furgoneta; la carretera se dobla en el sombreador de vértices), baile (repetir los pasos) y gatos (reflejos). Comparten portada, cuenta atrás, marcador, estrellas y récord. Un recuerdo lo pide con `juego: "churros"`.
 
-## Escenarios y rendimiento
+## Escenarios
 
-- `fuente/calle3d.js` construye las calles en metros con three.js, a partir de los edificios de `fuente/monumentos.js`; se compila dentro de `figuras3d.js`. La pareja camina por el plano z = 0, que coincide con las coordenadas 2D del juego (126 unidades por metro). Las piezas se unen por material y las sombras se calculan una sola vez.
-- `escena.js`: decide qué capas se ven. La casa, y las calles si no hay WebGL, usan láminas pintadas. Si el móvil no llega, la resolución baja sola.
-- `lugares.js`: monumentos y objetos con los que se puede interactuar.
-- `mapa/`: capturas de cada escenario para el mapa.
-- En `historia.js`, cada capítulo puede llevar `lugares: [[x, nombre, zona]]` para el nombre de dónde se está, y `metro`, `portal` o `placa` para los rótulos.
+- `escenas/<tema>.js`: cada lugar está modelado y renderizado con trazado de rayos en láminas con transparencia, cada una a su distancia real en metros. El suelo va aparte, visto desde arriba, con un detalle de pavimento que se repite. `ruta.js` y `puerto.js` son las piezas de los juegos de conducir.
+- `fuente/calle3d.js` coloca las láminas con three.js y las mira con la misma cámara con la que se renderizaron, así que el paralaje es el real. Se compila dentro de `figuras3d.js`. La pareja camina por el plano z = 0 (126 unidades por metro).
+- `fuente/escenas/`: los modelos, en Python para Blender (`bpy`). `python e_madrid.py v 11` da una vista previa en el metro 11, `python e_madrid.py r` renderiza todas las láminas y `python empaqueta.py ../../escenas madrid` las empaqueta (`empaqueta2.py`, las de los juegos). Los recursos externos van en `fuente/escenas/as/`, que no está en el repositorio.
+- `escena.js` decide qué capas se ven y pinta los rótulos de `historia.js` (`rotulo`, `portal`, `placa`). Sin WebGL se usan las pinturas de `pintura/`. Si el móvil no llega, la resolución baja sola.
+- `lugares.js`: objetos con los que se puede interactuar. `mapa/`: miniaturas del mapa.
+- En `historia.js`, cada capítulo puede llevar `lugares: [[x, nombre, zona]]` para el nombre de dónde se está.
+
+## Créditos de los escenarios
+
+- Coches y autobús: modelos de [gazebo_models](https://github.com/osrf/gazebo_models), de Nathan Koenig, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Con otros colores y rotulación.
+- Iluminación ambiental: HDRI de [Poly Haven](https://polyhaven.com) (CC0). Árboles: [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT).

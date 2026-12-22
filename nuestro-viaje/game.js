@@ -7,7 +7,8 @@ const { G: GROUND, mk, glow } = Art, { VH: H, YO, SC, img } = Pintura; let WORLD
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, wait = ms => new Promise(r => setTimeout(r, ms));
 const LAST = CFG.capitulos.length - 1, SPEED = 185;
 /** Dónde está cada recuerdo y qué juego lo guarda. Las calles miden 6400; la casa, 2500. */
-const SITIO = { madrid: [1330, 3380, 4850], moto: [4662, 3503, 5560], granada: [1330, 4100, 5116], legazpi: [1250, 3200, 4830], dolomitas: [1000, 2720, 4440], casa: [720, 1160, 1560] }, RETO = { madrid: [0, 0, "metro"], moto: ["cuadros", "tacos", "moto"], granada: [0, 0, "guitarra"], legazpi: [0, 0, "torre"], dolomitas: [0, 0, "curvas"], casa: [0, 0, "gatos"] };
+const SITIO = { madrid: [1330, 3240, 5330], tribunal: [1500, 3030, 5180], moto: [1640, 3503, 4662, 5600], prosperidad: [1450, 3560, 5350], granada: [1330, 3720, 5250], legazpi: [1120, 2850, 4710, 5480], dolomitas: [1000, 2720, 4440], boda: [1060, 2960, 5250], casa: [860, 1310, 1720] };
+const RETO = { madrid: ["", "", "metro"], tribunal: ["", "brindis", ""], moto: ["", "", "", "moto"], prosperidad: ["", "churros", ""], granada: ["", "", "guitarra"], legazpi: ["", "", "torre", ""], dolomitas: ["", "", "curvas"], boda: ["", "baile", ""], casa: ["", "", "gatos"] };
 
 // ───────────── Sonido: caja de música generada ─────────────
 const Snd = {
@@ -22,7 +23,7 @@ const Snd = {
   note(f, t, v, len, type = "triangle") { const ac = this.ac, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + len + .05); },
   tick() { // arpegio de 8 pasos por acorde: I – vi – IV – V con una melodía pentatónica
     if (!this.on || document.hidden) { this.next = this.ac.currentTime + .1; return; }
-    const root = ({ madrid: 261.6, moto: 220, granada: 246.9, legazpi: 196, dolomitas: 293.7, casa: 233.1 })[tema()] || 261.6, hz = n => root * 2 ** (n / 12), CH = [[0, 4, 7, 12], [-3, 0, 4, 9], [-7, -3, 0, 5], [-5, -1, 2, 7]], MEL = [12, null, 16, 14, null, 12, 9, null, 7, null, 9, 12, null, 14, null, null, 16, null, 19, 16, null, 14, 12, null, 14, null, 12, 9, null, 7, null, null];
+    const root = ({ madrid: 261.6, moto: 220, granada: 246.9, legazpi: 196, dolomitas: 293.7, casa: 233.1, tribunal: 220, prosperidad: 277.2, boda: 261.6 })[tema()] || 261.6, hz = n => root * 2 ** (n / 12), CH = [[0, 4, 7, 12], [-3, 0, 4, 9], [-7, -3, 0, 5], [-5, -1, 2, 7]], MEL = [12, null, 16, 14, null, 12, 9, null, 7, null, 9, 12, null, 14, null, null, 16, null, 19, 16, null, 14, 12, null, 14, null, 12, 9, null, 7, null, null];
     while (this.next < this.ac.currentTime + .4) { const i = this.step, ch = CH[(i >> 3) % 4]; this.note(hz(ch[[0, 2, 1, 3, 2, 1, 3, 2][i % 8]]), this.next, .05, 1.1); if (i % 8 === 0) this.note(hz(ch[0] - 12), this.next, .085, 2.8, "sine"); const n = MEL[i % 32]; if (n !== null && (i >> 5) % 2) this.note(hz(n), this.next, .055, 1.6, "sine"); this.step++; this.next += .31; }
   },
   chime(n = 0) { if (!this.ac || !this.on) return; const sc = [523.3, 587.3, 659.3, 784, 880, 1046.5], t = this.ac.currentTime; [0, 2, 4].forEach((k, i) => this.note(sc[(n + k) % 6] * (n + k > 5 ? 2 : 1), t + i * .08, .12, 1.3)); },
@@ -65,10 +66,11 @@ addEventListener("resize", resize); resize();
 
 function buildChapter(i) {
   S.chap = i; S.max = Math.max(S.max, i); WORLD = SC[CFG.capitulos[i].tema].world; S.gate.x = WORLD - 170;  const ch = CFG.capitulos[i], r = mk(97 + i * 31), n = ch.recuerdos.length;
-  S.orbs = ch.recuerdos.map((m, k) => { const juego = m.juego || k === n - 1 && RETO[ch.tema][2] || k < n - 1 && k < 2 && RETO[ch.tema][k] || "", x = SITIO[ch.tema].length === n ? SITIO[ch.tema][k] : ch.tema === "casa" && n === 4 ? [560, 840, 1160, 1560][k] : 720 + k * ((SITIO[ch.tema][2] - 720) / Math.max(1, n - 1)); return { m, k, juego: juego === "tacos" && !m.rotulo ? "" : juego, x, y: GROUND - (juego ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
+  const sit = SITIO[ch.tema], ult = Math.max(...RETO[ch.tema].map((q, k) => q ? k : -1));
+  S.orbs = ch.recuerdos.map((m, k) => { const juego = m.juego || (sit.length === n ? RETO[ch.tema][k] : k === n - 1 ? RETO[ch.tema][ult] : "") || "", x = sit.length === n ? sit[k] : lerp(ch.tema === "casa" ? 600 : 1000, sit[sit.length - 1], k / Math.max(1, n - 1)); return { m, k, juego: juego === "tacos" && !m.rotulo ? "" : juego, x, y: GROUND - (juego ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
   S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
   S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map(c => ({ ...c, at: 0, up: 0, happy: 0, wait: 0, x: c.spots[0] })) : [];
-  if (ch.tema === "madrid" || ch.tema === "legazpi") for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
+  if (["madrid", "prosperidad", "legazpi"].includes(ch.tema)) for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
   Escena.monta(ch.tema, ch); if (F3()) { Figuras.luz(...SC[ch.tema].tint); Figuras.viste(ch.tema === "dolomitas" ? "monte" : ""); } Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
   Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cam = 0;
   $("hudChap").textContent = ch.titulo; hud(); store();
@@ -105,13 +107,16 @@ async function playChat(ch) {
   }
   foot.classList.add("on"); $("chatOk").focus({ preventScroll: true }); await new Promise(r => $("chatOk").onclick = r); await fade(true); hide("chat");
 }
+/** Espera al escenario con la pantalla en negro. Si no llega, se sigue con la pintura de siempre. */
+async function trae(id) { if (!window.Calle || !Calle.ok) return; const p = Calle.carga(id).catch(() => {}), av = setTimeout(() => document.body.classList.add("carga"), 500); await Promise.race([p, wait(15000)]); clearTimeout(av); document.body.classList.remove("carga"); }
+const adelanta = i => { const c = CFG.capitulos[i]; if (c && window.Calle && Calle.ok) Calle.carga(c.tema).catch(() => {}); };
 async function startChapter(i, from) {
-  const seen = S.fin || i < S.max && S.revisit; S.mode = "intro"; S.auto = 0; await fade(true); hide("map"); hide("title"); hide("final"); hide("hud"); if (CFG.capitulos[i].chat && !seen) await playChat(CFG.capitulos[i].chat); document.body.classList.add("cine");
+  const seen = S.fin || i < S.max && S.revisit; S.mode = "intro"; S.auto = 0; await fade(true); hide("map"); hide("title"); hide("final"); hide("hud"); if (CFG.capitulos[i].chat && CFG.capitulos[i].chat.tras === undefined && !seen) await playChat(CFG.capitulos[i].chat); await trae(CFG.capitulos[i].tema); document.body.classList.add("cine");
   buildChapter(i); const ch = CFG.capitulos[i]; $("cNum").textContent = "Capítulo " + (i + 1) + (ch.lugares ? ". " + ch.lugares[0][1] + ", " + ch.lugares[0][2] : ""); $("cTitle").textContent = ch.titulo; $("cSub").textContent = ch.subtitulo;
   if (from === "right") { S.p.x = WORLD + 30; S.p.dir = S.flip = -1; S.cam = Math.max(0, WORLD - S.W); }
   show("hud"); show("mute"); show("mapBtn"); show("chapter"); S.auto = from === "right" ? WORLD - 330 : 190; await fade(false); await wait(seen ? 1100 : 2300);
   $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play"; S.zona = null;
-  S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con el botón amarillo" : "Flechas para caminar, espacio para saltar", 5000);
+  setTimeout(() => adelanta(i + 1), 2500); S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con el botón amarillo" : "Flechas para caminar, espacio para saltar", 5000);
 }
 /** Recuerdos con minijuego: se juega antes de abrir la tarjeta, y luego se repite tocando el local. */
 function playTacos(o, done) {
@@ -121,17 +126,17 @@ function playTacos(o, done) {
 /** Los demás juegos (retos.js). La calle 3D sigue viva detrás de los que se juegan en ella. */
 function playReto(o, done) {
   if (o.juego === "tacos") return playTacos(o, done); const id = o.juego; S.mode = "reto"; S.keys = {}; S.ptr = null; S.v = 0; document.body.classList.add("mini"); hide("hud"); $("hint").classList.remove("on"); $("placa").classList.remove("on"); Retos.mide(S.W, H);
-  const real = id === "torre" || id === "guitarra" || id === "moto"; S.camR = id === "torre" ? 5340 - S.W / 2 : id === "guitarra" ? 3560 - S.W / 2 : S.cam; if (F3() && !real) Figuras.luz("#ffd0a0", .12);
+  const real = ["torre", "guitarra", "moto", "brindis", "baile"].includes(id); S.camR = { torre: 5000, guitarra: 3480, brindis: 3030, baile: 5240 }[id] - S.W / 2 || S.cam; if (F3() && !real) Figuras.luz("#ffd0a0", .12);
   const fuera = () => { if (F3()) Figuras.luz(...SC[tema()].tint); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; };
   Retos.start(id, { record: S.retos[id], gatos: CFG.gatos || { naranja: "el naranja", negro: "la negra" }, guarda: r => { S.retos[id] = r; store(); }, nota: LG.nota, chime: n => Snd.chime(n), blip: () => Snd.blip(), pick: n => Snd.pick(n), mal: () => Snd.burn(), purr: () => Snd.purr(), palma: (d, v) => Snd.palma(d, v), calla: LG.calla, luz: () => {}, calle: y => Calle.dibuja(S.camR, S.W, S.pw, S.ph, S.t, S.dt, y), fin: () => { fuera(); done(); } });
 }
 const jugable = () => S.orbs.find(o => o.juego && o.got && Math.abs(S.p.x - o.x) < (S.moto ? 220 : 150)), repetir = o => playReto(o, () => hint(o.juego === "tacos" ? "Vuestro récord: " + S.tacos + " tacos" : "Podéis volver a jugar cuando queráis"));
 function openCard(o) {
-  S.mode = "card"; const m = o.m; $("cardDate").textContent = m.fecha || ""; $("cardTitle").textContent = m.titulo; $("cardText").textContent = m.texto;
+  S.mode = "card"; S.carta = o.k; const m = o.m; $("cardDate").textContent = m.fecha || ""; $("cardTitle").textContent = m.titulo; $("cardText").textContent = m.texto;
   if (m.foto) { $("cardImg").src = m.foto; show("cardImg"); } else hide("cardImg"); show("card"); $("cardOk").focus({ preventScroll: true }); Snd.chime(o.k);
 }
 $("card").onclick = e => { if (e.target === $("card")) $("cardOk").click(); };
-$("cardOk").onclick = () => { hide("card"); S.mode = "play"; S.keys = {}; Snd.blip(); if (S.found === S.orbs.length && !S.gate.open) { S.gate.open = true; hint(S.chap === LAST ? "Ya solo queda el sofá" : "Se ha abierto una puerta más adelante", 5000); } };
+$("cardOk").onclick = async () => { hide("card"); Snd.blip(); const ct = CFG.capitulos[S.chap].chat; if (ct && ct.tras === S.carta) { S.mode = "chat"; S.keys = {}; hide("hud"); await fade(true); await playChat(ct); show("hud"); await fade(false); } S.mode = "play"; S.keys = {}; if (S.found === S.orbs.length && !S.gate.open) { S.gate.open = true; hint(S.chap === LAST ? "Ya solo queda el sofá" : "Se ha abierto una puerta más adelante", 5000); } };
 function clock() {
   const a = new Date(CFG.inicio), n = new Date(); let m = (n.getFullYear() - a.getFullYear()) * 12 + n.getMonth() - a.getMonth(); const at = k => { const d = new Date(a); d.setDate(1); d.setMonth(a.getMonth() + k); d.setDate(Math.min(a.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d; };
   if (at(m) > n) m--; m = Math.max(0, m); const s = Math.max(0, Math.floor((n - at(m)) / 1000)), v = [[m / 12 | 0, "años"], [m % 12, "meses"], [s / 86400 | 0, "días"], [(s / 3600 | 0) % 24, "horas"], [(s / 60 | 0) % 60, "min"], [s % 60, "seg"]];
@@ -143,7 +148,7 @@ $("btnFree").onclick = () => { clearInterval(clockT); hide("final"); show("hud")
 function openMap() {
   if (S.mode !== "play") return; S.mode = "map"; S.keys = {}; const z = $("zones"); z.innerHTML = "";
   CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; b.textContent = ok ? c.titulo : "Por descubrir"; b.style.animationDelay = i * .06 + "s"; if (ok && c.lugares) { const s = document.createElement("small"); s.textContent = [...new Set(c.lugares.map(l => l[1]))].join(", "); b.append(s); } if (ok) b.style.backgroundImage = `linear-gradient(rgba(14,8,30,.5),rgba(14,8,30,.05) 34%,rgba(14,8,30,.12) 55%,rgba(14,8,30,.92)),url(mapa/${c.tema}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
-  $("mapT").textContent = S.fin ? "¿A dónde vamos?" : "Nuestro mapa"; show("map"); Snd.blip();
+  $("mapT").textContent = S.fin ? "¿A dónde vamos?" : "Nuestro mapa"; show("map"); Snd.blip(); const on = z.querySelector(".on"); if (on) z.scrollLeft = on.offsetLeft - (z.clientWidth - on.offsetWidth) / 2;
 }
 const closeMap = () => { hide("map"); S.mode = "play"; };
 $("mapBtn").onclick = openMap; $("mapClose").onclick = closeMap;
@@ -207,7 +212,7 @@ function update(dt) {
 
 // ───────────── Dibujo ─────────────
 function motes(id) { // luciérnagas, polen, vapor
-  const kind = { madrid: ["#fff6da", 14, .35], moto: ["#ffce8a", 12, .35], granada: ["#fff2cc", 20, .5], legazpi: ["#ffe6b8", 16, .4], dolomitas: ["#fffbe0", 18, .45], casa: ["#ffe2ac", 14, .3], estrellas: ["#ffe9a8", 24, .55] }[id], r = mk(3);
+  const kind = { madrid: ["#fff6da", 14, .35], moto: ["#ffce8a", 12, .35], granada: ["#fff2cc", 20, .5], legazpi: ["#ffe6b8", 16, .4], dolomitas: ["#fffbe0", 18, .45], casa: ["#ffe2ac", 14, .3], tribunal: ["#ffd08a", 12, .3], prosperidad: ["#fff6da", 12, .3], boda: ["#ffe08a", 34, .7], estrellas: ["#ffe9a8", 24, .55] }[id], r = mk(3);
   for (let i = 0; i < kind[1]; i++) { const d = .4 + r() * .8, x = ((r() * 2000 - S.cam * d + Math.sin(S.t * .5 + i) * 34) % 2000 + 2000) % 2000 - 60, y = 150 + r() * 320 + Math.cos(S.t * .7 + i * 2) * 20, a = kind[2] * (.25 + .75 * Math.max(0, Math.sin(S.t * 1.5 + i * 2.1))); if (x > S.W + 20) { continue; } glow(ctx, x, y, 11 * d, kind[0], a); ctx.fillStyle = `rgba(255,255,238,${a})`; ctx.beginPath(); ctx.arc(x, y, 1.3 * d, 0, 7); ctx.fill(); }
 }
 function orb(o) {
@@ -232,15 +237,16 @@ function pigeon(s) {
   const w = fly ? Math.sin(s.ph * 26) : 0; F(ctx, Art.mix(body, "#3a3a50", .4), c => { if (fly) { c.moveTo(-5, -11); c.quadraticCurveTo(-8, -14 - w * 14, -14, -13 - w * 20); c.quadraticCurveTo(0, -12 - w * 14, 4, -10); } else c.ellipse(-3, -8, 7.4, 3.4, -.2, 0, 7); }); ctx.restore();
 }
 function gate() {
-  const x = S.gate.x, a = S.gate.a, { rect, fill, vgrad } = Art;
+  const x = S.gate.x, a = S.gate.a, { vgrad } = Art;
   if (S.chap === LAST) { // el sofá de casa
-    const l = x - 176; rect(ctx, "#4d3a3c", l, GROUND - 168, 4, 168, 1); rect(ctx, "#4d3a3c", l - 16, GROUND - 4, 36, 5, 2); if (a > .02) glow(ctx, l + 2, GROUND - 170, 170, "#ffc873", .65 * a); fill(ctx, vgrad(ctx, GROUND - 200, GROUND - 158, Art.mix("#cdb59a", "#fff0c4", a), Art.mix("#b89a80", "#ffc873", a)), c => { c.moveTo(l - 14, GROUND - 200); c.lineTo(l + 18, GROUND - 200); c.lineTo(l + 28, GROUND - 158); c.lineTo(l - 24, GROUND - 158); });
-    S.cats.forEach(c => { if (c.at === 2 && Pintura.figuras) Pintura.cat(ctx, c.kind, S.gate.x + (c.kind === "rubio" ? -92 : -34), GROUND - 80, c.up, S.t, c.happy); }); Art.sofa(ctx, x - 138, GROUND + 2); return;
+    if (a > .02) glow(ctx, x - 60, GROUND - 120, 260, "#ffc873", .45 * a);
+    S.cats.forEach(c => { if (c.at === 2 && Pintura.figuras) Pintura.cat(ctx, c.kind, S.gate.x + (c.kind === "rubio" ? -92 : -34), GROUND - 80, c.up, S.t, c.happy); }); if (!Escena.tres) Art.sofa(ctx, x - 138, GROUND + 2); return;
   }
-  if (a > .01) glow(ctx, x + 10, GROUND - 78, 190, "#ffe3a0", .7 * a); const st = vgrad(ctx, GROUND - 170, GROUND, "#c9a27a", "#7a5a58");
-  if (a > .01) fill(ctx, vgrad(ctx, GROUND - 150, GROUND, `rgba(255,252,232,${a})`, `rgba(255,214,140,${a * .8})`), c => { c.moveTo(x - 34, GROUND); c.lineTo(x - 34, GROUND - 106); c.arc(x + 10, GROUND - 106, 44, Math.PI, 0); c.lineTo(x + 54, GROUND); });
-  ctx.fillStyle = st; ctx.beginPath(); ctx.moveTo(x - 48, GROUND); ctx.lineTo(x - 48, GROUND - 106); ctx.arc(x + 10, GROUND - 106, 58, Math.PI, 0); ctx.lineTo(x + 68, GROUND); ctx.lineTo(x + 54, GROUND); ctx.lineTo(x + 54, GROUND - 106); ctx.arc(x + 10, GROUND - 106, 44, 0, Math.PI, true); ctx.lineTo(x - 34, GROUND); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = "rgba(60,36,48,.35)"; ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 1; i < 9; i++) { const n = Math.PI + i * Math.PI / 9; ctx.moveTo(x + 10 + Math.cos(n) * 44, GROUND - 106 + Math.sin(n) * 44); ctx.lineTo(x + 10 + Math.cos(n) * 58, GROUND - 106 + Math.sin(n) * 58); } for (let y = 22; y < 106; y += 21) { ctx.moveTo(x - 48, GROUND - y); ctx.lineTo(x - 34, GROUND - y); ctx.moveTo(x + 54, GROUND - y); ctx.lineTo(x + 68, GROUND - y); } ctx.stroke(); rect(ctx, st, x - 56, GROUND - 7, 30, 7, 2); rect(ctx, st, x + 46, GROUND - 7, 30, 7, 2);
+  // un arco hecho solo de luz: tenue mientras faltan recuerdos, abierto cuando están todos
+  const c = ctx, m = x + 10, arco = r => { c.beginPath(); c.moveTo(m - r, GROUND); c.lineTo(m - r, GROUND - 106); c.arc(m, GROUND - 106, r, Math.PI, 0); c.lineTo(m + r, GROUND); }; c.save(); c.globalCompositeOperation = "lighter";
+  if (a > .01) { glow(c, m, GROUND - 90, 230, "#ffd98a", .6 * a); const g = vgrad(c, GROUND - 156, GROUND, `rgba(255,250,226,${.92 * a})`, `rgba(255,206,120,${.55 * a})`); c.fillStyle = g; arco(46); c.fill(); }
+  c.lineCap = "round"; for (const [w, o] of [[13, .1], [6, .22], [2.4, .9]]) { c.strokeStyle = `rgba(255,226,160,${o * (.28 + .72 * a)})`; c.lineWidth = w; arco(50); c.stroke(); }
+  for (let i = 0; i < 9; i++) { const u = (S.t * .16 + i / 9) % 1, q = u * 424, y = q < 106 ? [m - 50, GROUND - q] : q > 318 - 0 ? [m + 50, GROUND - (424 - q)] : [m - Math.cos((q - 106) / 212 * Math.PI) * 50, GROUND - 106 - Math.sin((q - 106) / 212 * Math.PI) * 50]; glow(c, y[0], y[1], 9, "#fff0c0", .35 + .6 * a); } c.restore();
 }
 /** Dibuja al reparto en su propio lienzo para bañarlo con la luz de la escena. */
 function cast(draw, f = 1) {
@@ -285,11 +291,11 @@ function title() { S.cam = 0; Pintura.cover(ctx, img.retrato || img.madrid, S.W,
 // ───────────── Arranque ─────────────
 $("tTitle").textContent = CFG.titulo; $("tSub").textContent = CFG.subtitulo; if (save.found.length || save.chap) show("btnContinue");
 const q = new URLSearchParams(location.search);
-if (q.has("cap")) { document.fonts && document.fonts.load("800 17px Nunito").catch(() => {}); const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }
+if (q.has("cap")) { document.fonts && document.fonts.load("800 17px Nunito").catch(() => {}); const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "carga"; trae(CFG.capitulos[n].tema).then(() => { S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }); }
 window.__nv = S; const letras = document.fonts ? Promise.race([Promise.all(["900 20px Nunito", "800 20px Nunito", '400 20px "Young Serif"'].map(f => document.fonts.load(f))).catch(() => {}), wait(2500)]) : 0; Promise.all([letras, Pintura.ready, Lugares.ready, window.Figuras && Figuras.ready]).then(start); function start() { if (window.Calle && Calle.ok) { Calle.lienzo.className = "calle"; st.insertBefore(Calle.lienzo, $("mundo")); } resize(); /* las pinturas ya están: monta el escenario si se abrió antes de tiempo */ if (F3()) { Figuras.lienzo.classList.add("gl"); st.insertBefore(Figuras.lienzo, cv2); if (S.orbs.length) Figuras.luz(...SC[tema()].tint); }
 let media = 16, espera = 0, last = performance.now(), failed = "";
 (function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); espera = 0; }
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
   S.dt = dt; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("sw.js").catch(() => {}); setTimeout(() => navigator.serviceWorker.ready.then(r => r.active.postMessage("escenas")).catch(() => {}), 25000); }
 })();

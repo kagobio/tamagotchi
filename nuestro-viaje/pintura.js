@@ -12,6 +12,9 @@ const SC = {
   granada: { tile: "granada-cerca", far: "granada-lejos", world: 6400, wash: ["255,150,80", 0, .14], tint: ["#ffa860", .09] },
   legazpi: { tile: "barrio", world: 6400, wash: ["90,30,90", 0, .16], tint: ["#c25a80", .16] },
   dolomitas: { tile: "dolomitas", world: 5000, dy: 90, wash: ["255,190,150", 0, .1], tint: ["#ffd9a8", .06] },
+tribunal: { tile: "noche", world: 6400, dy: -76, road: true, wash: ["20,10,50", 0, .12], tint: ["#2a2050", .26] },
+  prosperidad: { tile: "madrid", world: 6400, wash: ["255,210,140", 0, .1], tint: ["#ffe0b0", .05] },
+  boda: { tile: "barrio", world: 6400, wash: ["90,30,90", 0, .2], tint: ["#8a5a90", .2] },
   casa: { tile: "casa", world: 2500, solo: true, wash: ["255,190,120", 0, 0], tint: ["#ffab66", .1] }
 };
 /** Repite la pintura alternando el reflejo para que las juntas no se vean. */
