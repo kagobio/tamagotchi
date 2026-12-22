@@ -25,6 +25,8 @@ const Snd = {
   chime(n = 0) { if (!this.ac || !this.on) return; const sc = [523.3, 587.3, 659.3, 784, 880, 1046.5], t = this.ac.currentTime; [0, 2, 4].forEach((k, i) => this.note(sc[(n + k) % 6] * (n + k > 5 ? 2 : 1), t + i * .08, .12, 1.3)); },
   blip() { if (this.ac && this.on) this.note(520, this.ac.currentTime, .06, .16, "sine"); },
   pick(n) { if (this.ac && this.on) this.note([523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5][n % 8], this.ac.currentTime, .075, .5); },
+  crunch(n) { if (!this.ac || !this.on) return; const ac = this.ac, t = ac.currentTime, b = ac.createBuffer(1, ac.sampleRate * .09, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2 * (Math.random() > .55 ? 1 : .2); const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = "bandpass"; f.frequency.value = 2100 + n % 10 * 90; g.gain.value = .5; s.connect(f); f.connect(g); g.connect(this.out); s.start(t); },
+  burn() { if (!this.ac || !this.on) return; const t = this.ac.currentTime; [392, 330, 262].forEach((f, i) => this.note(f, t + i * .09, .09, .3, "sawtooth")); },
   purr() { if (!this.ac || !this.on) return; const ac = this.ac, t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(620, t); o.frequency.linearRampToValueAtTime(880, t + .12); o.frequency.exponentialRampToValueAtTime(480, t + .42); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .06); g.gain.exponentialRampToValueAtTime(.001, t + .46); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + .5); },
   toggle() { this.on = !this.on; if (this.out) this.out.gain.value = this.on ? .6 : 0; }
 };
@@ -35,10 +37,10 @@ save.max = Math.max(save.max || 0, save.chap || 0);
 const S = {
   mode: "title", chap: 0, t: 0, cam: 0, W: 800, scale: 1, k: 1, keys: {}, ptr: null, auto: 0, fade: 0,
   p: { x: 140, y: GROUND, vy: 0, dir: 1, ph: 0, walk: 0, ground: true }, g: { x: 80, y: GROUND, dir: 1, ph: 1, walk: 0 },
-  cats: [], hearts: [], max: save.max, fin: !!save.fin, hset: new Set(save.hearts || []),
+  cats: [], hearts: [], max: save.max, fin: !!save.fin, tacos: save.tacos || 0, hset: new Set(save.hearts || []),
   orbs: [], sprites: [], parts: [], found: 0, foundSet: new Set(save.found), gate: { x: WORLD - 170, open: false, a: 0 }, puzzle: null
 };
-const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, max: S.max, fin: S.fin, found: [...S.foundSet], hearts: [...S.hset] })); } catch (e) {} };
+const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, max: S.max, fin: S.fin, tacos: S.tacos, found: [...S.foundSet], hearts: [...S.hset] })); } catch (e) {} };
 const tema = () => S.mode === "title" ? "estrellas" : CFG.capitulos[S.chap].tema;
 
 function resize() {
@@ -87,6 +89,12 @@ async function startChapter(i, from) {
   $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play";
   S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : i ? "Encontrad los recuerdos de este lugar" : matchMedia("(pointer:coarse)").matches ? "Mantén pulsado para caminar. Toca para saltar" : "Flechas para caminar, espacio para saltar", 5000);
 }
+/** Recuerdos con minijuego: se juega antes de abrir la tarjeta, y luego se repite tocando el local. */
+function playTacos(o, done) {
+  S.mode = "juego"; S.keys = {}; S.ptr = null; S.v = 0; document.body.classList.add("mini"); hide("hud"); $("hint").classList.remove("on");
+  Takos.start({ titulo: o.m.titulo, rotulo: o.m.rotulo, record: S.tacos, guarda: n => { S.tacos = n; store(); }, chime: n => Snd.chime(n), blip: () => Snd.blip(), bocado: n => Snd.crunch(n), mal: () => Snd.burn(), fin: () => { document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; done(); } });
+}
+const local = () => S.orbs.find(o => o.m.juego === "tacos"), repetir = o => playTacos(o, () => hint("Vuestro récord: " + S.tacos + " tacos"));
 function openCard(o) {
   S.mode = "card"; const m = o.m; $("cardDate").textContent = m.fecha || ""; $("cardTitle").textContent = m.titulo; $("cardText").textContent = m.texto;
   if (m.foto) { $("cardImg").src = m.foto; show("cardImg"); } else hide("cardImg"); show("card"); $("cardOk").focus({ preventScroll: true }); Snd.chime(o.k);
@@ -113,6 +121,8 @@ $("btnContinue").onclick = () => { Snd.start(); startChapter(clamp(save.chap, 0,
 $("mute").onclick = () => { Snd.start(); Snd.toggle(); $("mute").classList.toggle("off", !Snd.on); $("mute").setAttribute("aria-pressed", !Snd.on); };
 
 // ───────────── Controles ─────────────
+cv.addEventListener("pointerdown", e => { if (S.mode === "juego") Takos.toca(e.clientX / S.scale, e.clientY / S.scale, S.W, H); });
+addEventListener("keydown", e => { if (S.mode === "juego" && !e.repeat && Takos.tecla(e.key, S.W, H)) e.preventDefault(); else if (S.mode === "play" && e.key === "Enter" && !e.repeat) { const o = local(); if (o && o.got && Math.abs(S.p.x - o.x) < 260) { e.preventDefault(); repetir(o); } } });
 const jump = () => { if (S.mode !== "play") return; if (S.p.ground) { S.p.vy = -690; S.p.ground = false; S.squash = -.5; S.buf = 0; Snd.blip(); } else S.buf = .14; };
 addEventListener("keydown", e => { if (S.mode !== "play") return; S.keys[e.key] = true; if (e.key === " " || e.key === "ArrowUp") { if (!e.repeat) jump(); e.preventDefault(); } });
 addEventListener("keyup", e => S.keys[e.key] = false); addEventListener("blur", () => { S.keys = {}; S.ptr = null; });
@@ -123,6 +133,7 @@ addEventListener("pointerup", () => {
   const q = S.ptr; S.ptr = null; if (!q || S.mode !== "play" || performance.now() - q.t > 240 || Math.hypot(q.x - q.x0, q.y - q.y0) > 14) return;
   const x = q.x / S.scale + S.cam, y = q.y / S.scale - YO, P = S.puzzle, z = PZ[tema()];
   if (Math.abs(S.p.x - P.x) < 640 && P.tap(P.x + (x - P.x) / z, GROUND + (y - GROUND) / z)) return;
+  const L = local(); if (L && L.got && Math.abs(x - L.x) < 150 && y > GROUND - 360 && y < GROUND && Math.abs(S.p.x - L.x) < 420) return repetir(L);
   const c = S.home && S.cats.find(c => c.up > .5 && Math.hypot(c.x - x, catY(c) - 34 - y) < 52); if (c) { c.happy = 2.2; Snd.purr(); if (CFG.gatos) hint(CFG.gatos[c.old], 1600); for (let i = 0; i < 5; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 20, y: catY(c) - 70, vx: (Math.random() - .5) * 20, vy: -34 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); return; }
   jump();
 });
@@ -131,7 +142,7 @@ function burst(x, y, n, c = "#ffeeb8") { for (let i = 0; i < n; i++) { const a =
 // ───────────── Simulación ─────────────
 function follow(a, tx, dt, ease) { const dx = tx - a.x, v = clamp(dx * ease, -SPEED * 1.5, SPEED * 1.5); a.x += v * dt; const sp = Math.abs(v); if (sp > 8) a.dir = Math.sign(v); a.walk = lerp(a.walk, clamp(sp / SPEED, 0, 1), Math.min(1, dt * 10)); a.ph += dt * 11.6 * sp / SPEED; return sp; }
 function update(dt) {
-  S.t += dt; if (S.mode === "title" || !S.puzzle) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
+  S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "title" || !S.puzzle) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
   if (S.mode === "play") { if (S.keys.ArrowRight || S.keys.d) dir = 1; else if (S.keys.ArrowLeft || S.keys.a) dir = -1; else if (S.ptr && performance.now() - S.ptr.t > 130) { const dx = S.ptr.x / S.scale + S.cam - p.x; if (Math.abs(dx) > 26) dir = Math.sign(dx); } }
   else if (S.auto && Math.abs(p.x - S.auto) > 12) dir = Math.sign(S.auto - p.x);
   S.hold = dir && dir === S.hd ? (S.hold || 0) + dt : 0; S.hd = dir; S.run = lerp(S.run, S.hold > .9 && S.mode === "play" ? 1 : 0, Math.min(1, dt * 2.4)); const V = SPEED * (S.moto ? 2.5 : 1 + S.run * .85);
@@ -143,7 +154,7 @@ function update(dt) {
   S.cam = clamp(lerp(S.cam, p.x + S.v * .35 - S.W * (S.lead = lerp(S.lead || .4, p.dir > 0 ? .38 : .62, Math.min(1, dt * 1.6))), Math.min(1, dt * 5)), 0, Math.max(0, WORLD - S.W));
   S.puzzle.update(dt, S.mode === "play" && Math.abs(p.x - S.puzzle.x) < 380);
   if (S.mode === "play" && !S.hinted && !S.puzzle.solved && Math.abs(p.x - S.puzzle.x) < 420) { S.hinted = true; hint(S.puzzle.hint, 7000); }
-  for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got || o.locked && !S.puzzle.solved) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36) && Math.abs(o.y - (p.y - 88)) < 44) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); openCard(o); } }
+  for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got || o.locked && !S.puzzle.solved) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36) && Math.abs(o.y - (p.y - 88)) < 44) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); if (o.m.juego === "tacos") playTacos(o, () => openCard(o)); else openCard(o); } }
   for (const h of S.hearts) { if (h.got) { h.pop = Math.min(1, h.pop + dt * 3); continue; } if ((S.mode === "play" || S.mode === "intro") && Math.abs(h.x - p.x) < (S.moto ? 62 : 44) && h.y > p.y - 176 && h.y < p.y - 4) { h.got = true; S.hset.add(h.id); S.streak = S.t - (S.last || 0) < 1.1 ? S.streak + 1 : 0; S.last = S.t; Snd.pick(S.streak); burst(h.x, h.y, 5, "#ffc9bd"); hud(); } }
   for (const s of S.sprites) { const d = s.x - p.x; s.ph += dt; if (Math.abs(d) < 95 && s.y >= GROUND && S.mode === "play") { s.vy = -210 - Math.random() * 90; s.vx = (Math.sign(d) || 1) * (110 + Math.random() * 90); s.dir = Math.sign(s.vx); } if (s.y < GROUND || s.vy < 0) { s.vy += 190 * dt; s.y = Math.min(GROUND, s.y + s.vy * dt); s.x = clamp(s.x + s.vx * dt, 40, WORLD - 40); if (s.y >= GROUND) s.vy = s.vx = 0; } }
   S.gate.a = lerp(S.gate.a, S.gate.open ? 1 : 0, Math.min(1, dt * 2));
@@ -193,9 +204,11 @@ const soft = (x, y, w, d) => { const f = 1 - clamp((GROUND - y) / 200, 0, .65); 
 const shadow = (x, y, w, d = 3) => { const f = 1 - clamp((GROUND - y) / 180, 0, .7); ctx.fillStyle = `rgba(24,14,40,${.26 * f})`; ctx.beginPath(); ctx.ellipse(x, GROUND + d, w * f, 5 * f, 0, 0, 7); ctx.fill(); };
 function render() {
   ctx.setTransform(S.k, 0, 0, S.k, 0, 0); if (S.mode === "title" || !S.puzzle) return title();
+  if (S.mode === "juego") { Takos.draw(ctx, S.W, H, (c, p) => { if (window.Figuras && Figuras.ok) return Figuras.comer(c, p); c.save(); c.translate(p.x, p.y + 190); c.scale(2.6, 2.6); for (const [w, x] of [["el", -40], ["ella", 40]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: "moto" }); c.restore(); }); return vignette(); }
   const id = tema(), p = S.p, g = S.g, z = PZ[id], P = S.puzzle; Pintura.back(ctx, id, S.cam, S.W, S.t); motes(id);
   ctx.save(); ctx.translate(-S.cam, YO); const F3 = window.Figuras && Figuras.ok, real = Pintura.figuras;
   ctx.save(); ctx.translate(S.gate.x, GROUND); ctx.scale(1.28, 1.28); ctx.translate(-S.gate.x, -GROUND); gate(); ctx.restore(); if (Math.abs(P.x - S.cam - S.W / 2) < S.W / 2 + 420) { ctx.save(); ctx.translate(P.x, GROUND); ctx.scale(z, z); ctx.translate(-P.x, -GROUND); P.draw(ctx, S.t); ctx.restore(); }
+  const L = local(); if (L && Math.abs(L.x - S.cam - S.W / 2) < S.W / 2 + 260) Takos.fachada(ctx, L.x, GROUND + 2, .33, L.m.rotulo);
   S.sprites.forEach(s => { shadow(s.x, s.y, 10); pigeon(s); }); if (F3) soft(p.x, p.y, S.moto ? 122 : 84, S.moto ? 24 : 3); else if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
   const dx = p.x - g.x, hold = p.dir === g.dir && dx * p.dir > 34 && dx * p.dir < 80, hand = hold ? { x: (p.x + g.x) / 2 + p.dir * 3, y: (p.y + g.y) / 2 - 47 + Math.sin(p.ph * 2) * 1.4 * p.walk } : null, base = { outfit: id, t: S.t };
   if (S.moto) { const q = p.x + p.dir * 48, y = p.y - 52, f = ctx.createLinearGradient(q, 0, q + p.dir * 230, 0); f.addColorStop(0, "rgba(255,240,190,.5)"); f.addColorStop(1, "rgba(255,240,190,0)"); ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(q, y - 4); ctx.lineTo(q + p.dir * 230, y - 22); ctx.lineTo(q + p.dir * 230, GROUND + 34); ctx.lineTo(q, y + 7); ctx.fill(); }

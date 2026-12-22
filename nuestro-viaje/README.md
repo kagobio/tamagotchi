@@ -31,3 +31,7 @@ Mantén pulsado para caminar · toca para saltar · toca a los gatos · teclado:
 `figuras3d.js` dibuja a la pareja (y la moto) con three.js: esqueleto, movimiento capturado de andar, correr, reposo y baile, y cinemática inversa para ir de la mano y agarrar el manillar. Se compila desde `fuente/figuras3d.js` con esbuild. Los cuerpos y movimientos parten de Microsoft Rocketbox (MIT, ver `fuente/`).
 
 El modelo y sus texturas están en `personajes/`, que no se sube al repositorio. Sin esa carpeta el juego usa las figuras dibujadas de `people.js`. Las texturas van incrustadas en `personajes/texturas.js`.
+
+## Minijuego de tacos
+
+`takos.js`: 30 segundos para comer tacos de un plato giratorio. Se activa en el recuerdo que tenga `juego: "tacos"` y `rotulo` en `historia.js`; después se repite tocando la fachada.

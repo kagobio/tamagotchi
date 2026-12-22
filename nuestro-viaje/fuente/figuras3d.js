@@ -25,7 +25,7 @@ function person(who, def, buf, T) {
   def.bones.forEach((d, i) => (d[1] < 0 ? o : bones[d[1]]).add(bones[i])); o.updateMatrixWorld(true);
   const N = who === "him" ? "el" : "ella", gold = who === "him" ? 0xdfe2e8 : 0xeab84e;
   const mats = { head: new MeshStandardMaterial({ map: T[N + "-cara"], roughness: .74 }), body: new MeshStandardMaterial({ map: T[N + "-ropa"], normalMap: T[N + "-tela"], roughness: .92, side: DoubleSide }), fine: new MeshStandardMaterial({ map: T[N + "-pelo"], alphaTest: .35, side: DoubleSide, roughness: 1 }), rizos: new MeshStandardMaterial({ vertexColors: true, roughness: .7, side: DoubleSide }), aro: new MeshStandardMaterial({ color: gold, metalness: .5, roughness: .3 }) };
-  mats.bota = new MeshStandardMaterial({ vertexColors: true, roughness: .36, side: DoubleSide }); mats.bota.color.setScalar(12); mats.melena = new MeshStandardMaterial({ vertexColors: true, roughness: .55, side: DoubleSide });
+  mats.bota = new MeshStandardMaterial({ vertexColors: true, roughness: .36, side: DoubleSide }); mats.bota.color.setScalar(12); mats.melena = new MeshPhysicalMaterial({ vertexColors: true, roughness: .42, specularIntensity: .45, side: DoubleSide });
   def.mesh.forEach(m => { const s = new SkinnedMesh(geometry(m, buf), mats[m.m]), f = new Float32Array(buf, m.inv, bones.length * 16); s.frustumCulled = false; o.add(s); s.bind(new Skeleton(bones, bones.map((_, i) => new Matrix4().fromArray(f, i * 16))), new Matrix4()); });
   const map = {}; bones.forEach(b => map[b.name.replace("Bip01_", "")] = b); const hd = map.Head, inv = hd.matrixWorld.clone().invert(), hair = [];
   def.stick.forEach(m => { const s = new Mesh(geometry(m, buf), mats[m.m]); s.frustumCulled = false; hd.add(s); if (m.m === "rizos") hair.push(s); });
@@ -134,6 +134,20 @@ function moto(c, p) {
   blit(c, p.x, p.y, 380, 300, 18);
 }
 
+/** Los dos de cara, detrás de una mesa. p: x, y (borde de la mesa), t, el/ella 0..1 (mano a la boca), pica, fiesta. Devuelve p.mano y p.boca. */
+function comer(c, p) {
+  const dt = tick(p.t), Z = 1.62, w = 330, h = 168, base = -112; lastX = null; quiet = 0; bike.g.visible = false; p.mano = {}; p.boca = {};
+  for (const P of [him, her]) {
+    const me = P === him, e = me ? p.el : p.ella, burn = p.pica === (me ? "el" : "ella"), W = P.w; if (P.helmet) P.helmet.visible = false; P.hair.forEach(h => h.visible = true); for (const k in W) ease(W, k, k === "idle" ? 1 : 0, Math.min(1, dt * 8));
+    P.t += dt; pose(P); P.yaw = me ? .2 : -.2; P.o.rotation.set(0, P.yaw, 0); P.o.position.set(me ? -36 : 36, p.fiesta ? Math.abs(Math.sin(p.t * 7 + (me ? 0 : 1))) * 4 : 0, 0); P.o.updateMatrixWorld(true);
+    const rt = v(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), fw = v(Math.sin(P.yaw), 0, Math.cos(P.yaw)); axis(P.b.Spine1, rt, .12 + e * .1); look(P, burn ? Math.sin(p.t * 22) * .35 : (me ? .25 : -.25) * clamp(Math.sin(p.t * .9) * 3 - 1.4, 0, 1), burn ? -.3 : .1 + Math.sin(p.t * 16) * .04 * (e > .05 ? 1 : 0), 1);
+    const head = at(P.hd), mouth = head.clone().addScaledVector(fw, 13); mouth.y += 4;
+    for (const [S, x] of [["L", 1], ["R", -1]]) { const rest = P.o.position.clone().addScaledVector(rt, x * 17).addScaledVector(fw, 34); rest.y = 104; const main = S === (me ? "R" : "L"), m = mouth.clone().addScaledVector(rt, x * 5).addScaledVector(fw, 5); m.y -= 5; arm(P, S, rest.lerp(m, main ? smooth(clamp(e * 1.25, 0, 1)) : e * .55), v(0, -1, 0).addScaledVector(rt, x * .9), 1); }
+    p.mano[me ? "el" : "ella"] = at(P.b[(me ? "R" : "L") + "_Hand"]).addScaledVector(fw, 6); p.boca[me ? "el" : "ella"] = mouth;
+  }
+  c.save(); c.translate(p.x, p.y); c.scale(Z, Z); blit(c, 0, -base, w, h, base); c.restore(); for (const m of [p.mano, p.boca]) for (const k in m) { const q = m[k].project(cam); m[k] = [p.x + q.x * w / 2 * Z, p.y - h * Z / 2 - q.y * h / 2 * Z]; }
+}
+
 async function init() {
   const X = window.TEX3D; if (!window.MODELO3D || !X) return false; const F = ["el-cara", "el-ropa", "el-pelo", "ella-cara", "ella-ropa", "ella-pelo"], ims = await Promise.all([...F.map(f => image(X[f])), image(X["el-tela"]), image(X["ella-tela"])]); if (ims.some(i => !i)) return false;
   R = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" }); R.setPixelRatio(1); R.setClearColor(0, 0); R.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); ready = false; }); R.domElement.addEventListener("webglcontextrestored", () => { ready = true; });
@@ -142,4 +156,4 @@ async function init() {
   helmet(him, 0xb01c18, 0xf3e7d3, [13, 15.6, 15.4, 0, 168, 2.8]); helmet(her, 0xf3e7d3, 0xb01c18, [12.2, 13.9, 14.6, 0, 160.5, -3.2]); bike.g.visible = false; R.compile(scene, cam); ready = true; return true;
 }
 const safe = f => (c, p) => { try { f(c, p); } catch (e) { ready = false; console.warn("Figuras 3D desactivadas:", e.message); } };
-window.Figuras = { ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple: safe(couple), moto: safe(moto), get ok() { return ready; }, get nitidez() { return fino; } };
+window.Figuras = { ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple: safe(couple), moto: safe(moto), comer: safe(comer), get ok() { return ready; }, get nitidez() { return fino; } };
