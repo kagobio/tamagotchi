@@ -27,7 +27,7 @@ def detalle(p,w,h,px):
     a=np.asarray(Image.open(p).convert('RGB')).astype(float)/255; H,W=a.shape[:2]; w0,h0=int(round(W/1.25)),int(round(H/1.25)); e=W-w0; f=H-h0
     r=a[:h0+f,:w0].copy(); t=np.linspace(0,1,e)[None,:,None]; r[:,:e]=a[:,:e]*t+a[:,w0:w0+e]*(1-t); q=r[:h0].copy(); t=np.linspace(0,1,f)[:,None,None]; q[:f]=r[:f]*t+r[h0:h0+f]*(1-t)
     T=np.tile(q,(3,3,1)); im=Image.fromarray((np.clip(T,0,1)*255).astype('uint8')); b=np.asarray(im.filter(ImageFilter.GaussianBlur((px[0],px[1])))).astype(float)/255; d=(T+.04)/(b+.04)*.5; return Image.fromarray((np.clip(d,0,1)*255).astype('uint8')).crop((w0,h0,2*w0,2*h0))
-LUZ=dict(tribunal=1.34,legazpi=1.13) # aclarado de medios tonos, para que se lea bien en el móvil
+LUZ=dict(tribunal=1.34,boda=1.28,moto=1.2,casa=1.12,legazpi=1.13) # aclarado de medios tonos, para que se lea bien en el móvil
 FUNDE={('granada','alhambra'):.13} # bordes que se pierden en la bruma
 def aclara(im,g):
     a=np.asarray(im.convert('RGBA')).copy(); a[...,:3]=(255*(a[...,:3]/255.)**(1/g)); return Image.fromarray(a)

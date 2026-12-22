@@ -126,3 +126,4 @@ h2{font-size:clamp(32px,11vh,72px);line-height:1.05;margin:.12em 0 .2em}
 #hearts{grid-column:1;margin:8px 0 0;font-weight:800;font-size:17px;color:#ffb3a8}#letter{grid-column:2;grid-row:1/4;align-self:center;margin:0;white-space:pre-line;font-size:clamp(16px,4.6vh,22px);line-height:1.42;font-weight:600;text-wrap:pretty}#btnFree{grid-column:1;justify-self:start;align-self:start;margin-top:16px}
 .caja #chat{box-shadow:inset 0 0 26px 16px #0b1030}
 @media (prefers-reduced-motion:reduce){.card>*,#rtS svg.on,#padUse,.zone,#cardImg{animation:none}#hint,#placa{transition:none}}
+@media (max-height:310px){.phone{padding-top:max(12px,var(--st));padding-bottom:max(10px,var(--sb));gap:0 18px}.phone header{align-self:start}#chatPic{width:54px;height:54px}.phone b{margin-top:6px;font-size:24px}.phone header span{margin-top:2px;font-size:15px}.phone footer p{font-size:15px;line-height:1.25}#chatLog{justify-content:flex-end;gap:10px}}

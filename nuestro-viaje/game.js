@@ -38,8 +38,8 @@ const Snd = {
 
 // ───────────── Estado ─────────────
 let save = { chap: 0, found: [] }; try { save = JSON.parse(localStorage.getItem("nv-save")) || save; } catch (e) {}
-/** Si la historia ha ganado capítulos desde la última partida, lo guardado se recoloca en los suyos. */
-const ORDEN = CFG.capitulos.map(c => c.tema); { const v = save.orden || ["madrid", "moto", "granada", "legazpi", "casa"]; if (v.join() !== ORDEN.join()) { const n = i => Math.max(0, ORDEN.indexOf(v[i])), m = k => { const q = /^(s?)(\d+)(:.*)$/.exec(k); return q && ORDEN.includes(v[q[2]]) ? q[1] + n(+q[2]) + q[3] : ""; }; save.chap = n(save.chap || 0); save.max = n(save.max || 0); const u = ORDEN.indexOf("casa"); save.found = save.found.map(m).filter(k => k && !k.startsWith(u + ":")); save.hearts = (save.hearts || []).map(m).filter(Boolean); } }
+/** Si los capítulos han cambiado desde la última partida, la historia empieza de nuevo. Los récords se conservan. */
+const ORDEN = CFG.capitulos.map(c => c.tema); if ((save.orden || []).join() !== ORDEN.join()) save = { chap: 0, found: [], hearts: [], tacos: save.tacos, retos: save.retos };
 save.max = Math.max(save.max || 0, save.chap || 0);
 const S = {
   mode: "title", chap: 0, t: 0, cam: 0, W: 800, scale: 1, k: 1, keys: {}, ptr: null, auto: 0, fade: 0,
@@ -147,7 +147,7 @@ $("btnFree").onclick = () => { clearInterval(clockT); hide("final"); show("hud")
 /** Mapa: las zonas se abren al llegar a ellas en la historia. */
 function openMap() {
   if (S.mode !== "play") return; S.mode = "map"; S.keys = {}; const z = $("zones"); z.innerHTML = "";
-  CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; b.textContent = ok ? c.titulo : "Por descubrir"; b.style.animationDelay = i * .06 + "s"; if (ok && c.lugares) { const s = document.createElement("small"); s.textContent = [...new Set(c.lugares.map(l => l[1]))].join(", "); b.append(s); } if (ok) b.style.backgroundImage = `linear-gradient(rgba(14,8,30,.5),rgba(14,8,30,.05) 34%,rgba(14,8,30,.12) 55%,rgba(14,8,30,.92)),url(mapa/${c.tema}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
+  CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; b.textContent = ok ? c.titulo : "Por descubrir"; b.style.animationDelay = i * .06 + "s"; if (ok && c.lugares) { const s = document.createElement("small"); s.textContent = [...new Set(c.lugares.map(l => l[1]))].filter(n => n !== c.titulo).join(", "); b.append(s); } if (ok) b.style.backgroundImage = `linear-gradient(rgba(14,8,30,.5),rgba(14,8,30,.05) 34%,rgba(14,8,30,.12) 55%,rgba(14,8,30,.92)),url(mapa/${c.tema}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
   $("mapT").textContent = S.fin ? "¿A dónde vamos?" : "Nuestro mapa"; show("map"); Snd.blip(); const on = z.querySelector(".on"); if (on) z.scrollLeft = on.offsetLeft - (z.clientWidth - on.offsetWidth) / 2;
 }
 const closeMap = () => { hide("map"); S.mode = "play"; };
@@ -276,7 +276,7 @@ function render() {
   const L = S.orbs.find(o => o.juego === "tacos"); if (L) Escena.capa("takos", () => Takos.local(L.m.rotulo), L.x - 165, GROUND + 2 - 383, 330, 383); Escena.cierra(S.cam, S.W);
   S.sprites.forEach(s => { if (s.x > S.cam - 30 && s.x < S.cam + S.W + 30) { shadow(s.x, s.y, 10); pigeon(s); } }); if (tres) soft(p.x, p.y, S.moto ? 122 : 84, S.moto ? 24 : 3); else if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
   const dx = p.x - g.x, hold = p.dir === g.dir && dx * p.dir > 34 && dx * p.dir < 80, hand = hold ? { x: (p.x + g.x) / 2 + p.dir * 3, y: (p.y + g.y) / 2 - 47 + Math.sin(p.ph * 2) * 1.4 * p.walk } : null, base = { outfit: id, t: S.t };
-  if (S.moto) { const q = p.x + p.dir * 48, y = p.y - 52, f = ctx.createLinearGradient(q, 0, q + p.dir * 230, 0); f.addColorStop(0, "rgba(255,240,190,.5)"); f.addColorStop(1, "rgba(255,240,190,0)"); ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(q, y - 4); ctx.lineTo(q + p.dir * 230, y - 22); ctx.lineTo(q + p.dir * 230, GROUND + 34); ctx.lineTo(q, y + 7); ctx.fill(); }
+  if (S.moto) { const q = p.x + p.dir * 48, y = p.y - 52; ctx.save(); ctx.globalCompositeOperation = "lighter"; Art.glow(ctx, q, y, 46, "#ffe9b0", .75); ctx.translate(q + p.dir * 165, GROUND + 30); ctx.scale(1, .2); Art.glow(ctx, 0, 0, 175, "#ffdf9a", .42); ctx.restore(); }
   hearts(); if (S.home) S.cats.forEach(c => { if (c.at < 2) { if (real) Pintura.cat(ctx, c.kind, c.x, catY(c), c.up, S.t, c.happy); else People.cat(ctx, c.old, { x: c.x, y: catY(c) + 40 * (1 - c.up), dir: -1, sit: true, t: S.t }); } }), S.cats.forEach(c => c.spots.slice(0, 2).forEach(crate));
   const walk = Math.min(1, p.walk);
   const m = marco(-S.cam, YO);
@@ -297,5 +297,7 @@ let media = 16, espera = 0, last = performance.now(), failed = "";
 (function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); espera = 0; }
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
   S.dt = dt; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("sw.js").catch(() => {}); setTimeout(() => navigator.serviceWorker.ready.then(r => r.active.postMessage("escenas")).catch(() => {}), 25000); }
+try { // en un visor aislado, solo leer navigator.serviceWorker ya da error
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("sw.js").catch(() => {}); setTimeout(() => navigator.serviceWorker.ready.then(r => r.active.postMessage("escenas")).catch(() => {}), 25000); }
+} catch (e) { /* sin modo sin conexión */ }
 })();

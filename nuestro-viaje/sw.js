@@ -1,4 +1,4 @@
-const CACHE = "nuestro-viaje-v16";
+const CACHE = "nuestro-viaje-v17";
 const TEMAS = ["madrid", "tribunal", "moto", "prosperidad", "granada", "legazpi", "dolomitas", "boda", "casa"], ESCENAS = [...TEMAS, "ruta", "puerto"].map(t => `escenas/${t}.js`);
 const ASSETS = ["./", "index.html", "style.css", "config.js", "art.js", "people.js", "pintura.js", "figuras3d.js", "retos.js", "escena.js", "lugares.js", "takos.js", "game.js", "manifest.webmanifest",
   "fonts/young-serif.woff2", "fonts/nunito.woff2", "pintura/madrid.webp", "pintura/noche.webp", "pintura/granada-lejos.webp", "pintura/granada-cerca.webp", "pintura/barrio.webp", "pintura/dolomitas.webp", "pintura/casa.webp", ...TEMAS.map(t => `mapa/${t}.webp`), "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
