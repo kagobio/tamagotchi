@@ -1,18 +1,21 @@
 # Nuestro Viaje
 
-Juego PWA interactivo, con fondos pintados por código (acuarela, grano de papel) y un acertijo por capítulo (campanas, faroles, combinación, parejas de espíritus, constelación) sobre el tiempo juntos. Sin dependencias: todo se dibuja por código en un canvas, el sonido se genera con WebAudio y funciona sin conexión.
+Juego PWA sobre una historia de pareja: cinco capítulos (Madrid, en moto, Granada, Legazpi y casa) con un acertijo en cada uno (campanas, constelación, faroles, combinación y parejas). Sin dependencias: ilustración vectorial en canvas, música generada con WebAudio y funciona sin conexión.
 
 ## Personalizar
-Edita `config.js`: nombres, fecha de inicio, los recuerdos de cada capítulo (texto, fecha y foto opcional en `fotos/`) y la carta final.
+`config.js` lleva textos de ejemplo. Para los de verdad crea `historia.js` (git lo ignora, así no se publica) con `window.HISTORIA = { inicio, titulo, subtitulo, gatos, capitulos, cartaFinal }`. Las fotos van en `fotos/`, también ignorada.
+
+## Código
+- `art.js`: escenarios por capas · `people.js`: personajes, moto y gatos · `puzzles.js`: acertijos · `game.js`: motor
 
 ## Probar
 ```sh
 cd nuestro-viaje && python3 -m http.server 8080
 ```
-Abre `http://localhost:8080`. Para saltar a un capítulo: `?cap=2` (0 a 4), y `&all=1` para tenerlo completo.
+Para saltar a un capítulo: `?cap=2` (0 a 4).
 
 ## Instalar en el móvil
-Publícalo en cualquier hosting estático con HTTPS (GitHub Pages, Netlify…) y en el móvil: "Añadir a pantalla de inicio".
+Súbelo a un hosting estático con HTTPS y, en el móvil, «Añadir a pantalla de inicio».
 
 ## Controles
-Mantén pulsado para caminar hacia ese lado · toca para saltar · toca faroles y hollines · teclado: flechas y espacio.
+Mantén pulsado para caminar · toca para saltar · toca a los gatos · teclado: flechas y espacio.

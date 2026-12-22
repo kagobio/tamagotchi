@@ -1,6 +1,6 @@
-const CACHE = "nuestro-viaje-v4";
-const ASSETS = ["./", "index.html", "style.css", "game.js", "pixel.js", "cartoon.js", "paint.js", "puzzles.js", "config.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
+const CACHE = "nuestro-viaje-v7";
+const ASSETS = ["./", "index.html", "style.css", "config.js", "art.js", "people.js", "puzzles.js", "game.js", "manifest.webmanifest",
+  "fonts/young-serif.woff2", "fonts/nunito.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {

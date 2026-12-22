@@ -2,7 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nuestro Viaje</title>
+<meta name="claude:search" content="Juego de aventura y acertijos en 2D, con ilustración vectorial y parallax. Una pareja recorre cinco escenas de su historia: las calles de Madrid, un paseo en moto al anochecer, Granada con la Alhambra, el barrio de Legazpi con Matadero y su casa, donde esperan dos gatos, uno naranja y otro negro. En cada una se resuelve un acertijo y se recogen recuerdos.">
 <meta name="theme-color" content="#0b1030">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -10,65 +12,44 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<title>Nuestro Viaje</title>
-<meta name="claude:search" content="Juego de aventura y puzles en 2D, de aspecto pintado como una acuarela de animación. Dos personajes caminan de la mano por cinco escenas (un tren sobre el agua, un pueblo de faroles, una casa de baños, un bosque de luciérnagas y un campo de estrellas), resuelven un acertijo en cada una y recogen recuerdos. Inspirado en el cine de animación japonés.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="c"></canvas>
+<div class="bar top"></div><div class="bar bottom"></div>
 
-<div id="hud" class="hidden">
-  <div id="hudChap"></div>
-  <div id="hudCount"></div>
-</div>
-<button id="mute" class="hidden" aria-label="Sonido">♪</button>
-<button id="estilo">Ver pintado</button>
-<div id="hint" class="hidden"></div>
+<div id="hud" class="hidden"><div id="hudChap"></div><div id="hudCount" role="img"></div></div>
+<button id="mute" class="hidden" aria-label="Silenciar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+<div id="hint" role="status"></div>
 
-<div id="title" class="screen">
-  <div class="titlebox">
-    <p class="kicker" id="tKicker"></p>
-    <h1 id="tTitle"></h1>
-    <p class="sub" id="tSub"></p>
-    <button id="btnStart" class="btn">Comenzar el viaje</button>
-    <button id="btnContinue" class="btn ghost hidden">Continuar</button>
-    <p class="tiny">Mejor en horizontal · con sonido</p>
-  </div>
-</div>
+<div id="title" class="screen"><div class="titlebox">
+  <h1 id="tTitle"></h1><p id="tSub"></p>
+  <div class="row"><button id="btnStart" class="btn">Empezar</button><button id="btnContinue" class="btn ghost hidden">Continuar</button></div>
+</div></div>
 
-<div id="chapter" class="screen hidden">
-  <div class="chapbox">
-    <p class="kicker" id="cNum"></p>
-    <h2 id="cTitle"></h2>
-    <p class="sub" id="cSub"></p>
-  </div>
-</div>
+<div id="chapter" class="screen hidden"><div><p id="cNum"></p><h2 id="cTitle"></h2><p id="cSub"></p></div></div>
 
-<div id="card" class="screen hidden">
-  <div class="card">
-    <img id="cardImg" alt="" class="hidden">
-    <p class="kicker" id="cardDate"></p>
-    <h3 id="cardTitle"></h3>
-    <p id="cardText"></p>
-    <button id="cardOk" class="btn">Guardar en el corazón</button>
-  </div>
-</div>
+<div id="chat" class="screen hidden"><div class="phone" role="dialog" aria-label="Primera conversación">
+  <header><canvas id="chatPic" width="132" height="132"></canvas><div><b id="chatName"></b><span id="chatApp"></span></div></header>
+  <div id="chatLog" aria-live="polite"></div>
+  <footer><p id="chatNote"></p><button id="chatOk" class="btn">Seguir</button></footer>
+</div></div>
 
-<div id="final" class="screen hidden">
-  <div class="card wide">
-    <p class="kicker">Hemos caminado juntos</p>
-    <div id="clock"></div>
-    <p id="letter"></p>
-    <button id="btnAgain" class="btn ghost">Volver a empezar</button>
-  </div>
-</div>
+<div id="card" class="screen dim hidden"><div class="card" role="dialog" aria-labelledby="cardTitle">
+  <img id="cardImg" alt="" class="hidden"><p id="cardDate"></p><h3 id="cardTitle"></h3><p id="cardText"></p><button id="cardOk" class="btn">Guardar recuerdo</button>
+</div></div>
 
+<div id="final" class="screen dim hidden"><div class="card wide" role="dialog" aria-labelledby="days">
+  <h3 id="days"></h3><div id="clock"></div><p id="letter"></p><button id="btnAgain" class="btn">Volver a empezar</button>
+</div></div>
+
+<div id="rotate"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="8" width="22" height="40" rx="4"/><path d="M10 44c2 8 9 13 18 13M10 44l-5 5M10 44l6 4"/></svg><p>Gira el móvil para jugar</p></div>
 <div id="fade"></div>
 <script src="config.js"></script>
-<script src="paint.js"></script>
+<script src="historia.js"></script>
+<script src="art.js"></script>
+<script src="people.js"></script>
 <script src="puzzles.js"></script>
-<script src="pixel.js"></script>
-<script src="cartoon.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
