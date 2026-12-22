@@ -75,3 +75,35 @@ h2{font-size:clamp(32px,11vh,72px);line-height:1.05;margin:.12em 0 .2em}
 #tkP{line-height:1.5;font-size:17px;margin:12px 0 20px;text-wrap:pretty}
 .btn.line{background:transparent;box-shadow:inset 0 0 0 2px var(--ink)}
 .mini #mapBtn{display:none}
+#hudPin{display:flex;align-items:center;gap:5px;font-size:15px;font-weight:700;color:var(--gold);margin-top:3px}
+#hudPin svg{width:15px;height:15px;flex:none}
+#hudSitios::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(255,200,115,.3)}
+#hudSitios{font-weight:800;margin-left:12px;font-variant-numeric:tabular-nums}
+#placa{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translate(-50%,-170%);background:#1c4a9c;color:#fff;border:3px solid #fff;outline:4px solid #1c4a9c;border-radius:8px;padding:9px 26px 10px;text-align:center;box-shadow:0 14px 34px rgba(12,6,40,.45);transition:transform .6s var(--out);pointer-events:none}
+#placa.on{transform:translate(-50%,0)}
+#placa b{display:block;font:400 clamp(20px,6.4vh,30px)/1.15 "Young Serif",Georgia,serif;white-space:nowrap}
+#placa span{font-size:15px;font-weight:700}
+#mirOut{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%)}
+#mirOut:active{transform:translate(-50%,3px)}
+.zone small{display:block;font:700 13px/1.25 Nunito,sans-serif;margin-top:3px}
+@media (prefers-reduced-motion:reduce){#placa{transition:none}}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#1a1430;contain:strict}
+#mundo{position:absolute;left:0;top:0;will-change:transform}
+.capa{position:absolute;max-width:none;pointer-events:none}.suelta{will-change:transform}
+#wash,#fijo,#borde{position:absolute;inset:0;pointer-events:none}#wash{opacity:0}
+#borde{background:radial-gradient(farthest-corner,rgba(16,8,32,0) 55%,rgba(16,8,32,.34))}
+#stage canvas{pointer-events:none}#stage .capa{position:absolute;inset:auto}#stage .gl{right:auto;bottom:auto;will-change:transform}
+[data-capas=lienzo] :is(#mundo,.suelta,#wash,#fijo,.gl),[data-capas=mesa] :is(#mundo,.suelta,#wash,#c){visibility:hidden!important}
+[data-capas=lienzo] #mundo *,[data-capas=mesa] #mundo *{visibility:hidden!important}
+#pad,.tecla{display:none!important}
+.tactil.juega #pad{display:flex!important}.tactil.juega #padJump,.tactil.juega #padUse.on{display:grid!important}
+#pad{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));gap:12px;padding:8px;touch-action:none}
+#pad i,.tecla{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;background:rgba(24,12,44,.5);border:2px solid rgba(255,246,230,.55);color:var(--paper);touch-action:none;transition:transform .09s,background .09s}
+#pad svg,.tecla svg{width:36px;height:36px;pointer-events:none}
+.tecla{position:fixed;padding:0;right:max(20px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom))}
+#padJump{width:90px;height:90px;background:var(--gold);color:var(--ink);border-color:#fff3d6}
+#padUse{width:68px;height:68px;right:calc(max(20px,env(safe-area-inset-right)) + 104px);background:var(--coral);border-color:#fff3d6}
+#pad i.on,.tecla:active{transform:scale(.92)}#pad i.on{background:rgba(255,200,115,.85);color:var(--ink)}
+.tactil.juega #hint{left:calc(max(14px,env(safe-area-inset-left)) + 194px);right:calc(max(20px,env(safe-area-inset-right)) + 182px);max-width:none;bottom:max(10px,env(safe-area-inset-bottom));padding:9px 15px;font-size:15px;line-height:1.25}
+.tactil.juega #hint{width:fit-content}
+.mini #hint{bottom:auto;top:max(16px,env(safe-area-inset-top))}

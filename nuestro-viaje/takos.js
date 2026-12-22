@@ -90,10 +90,12 @@ function update(dt) {
   for (let i = 0; i < N; i++) { const s = G.slots[i]; if (s.wait > 0 && (s.wait -= dt) <= 0) { const hots = G.slots.filter(q => q.kind === 9 && q.wait <= 0).length; G.slots[i] = nuevo(!G.fiesta && hots < 1 + (u * 2.6 | 0) && Math.random() < .2 + u * .16); } }
   if (G.left <= 0) fin();
 }
-function draw(c, W, H, elenco) {
-  if (!G) return; const g = geo(W, H), ty = H * .56, t = G.t; const cielo = c.createLinearGradient(0, 0, 0, ty); cielo.addColorStop(0, "#a09a90"); cielo.addColorStop(1, "#8a8378"); c.fillStyle = cielo; c.fillRect(0, 0, W, H);
+/** Pared y fachada: no cambian, se pintan una sola vez. */
+function pared(W, H, k) { const cv = lona(Math.round(W * k), Math.round(H * k)), c = cv.getContext("2d"), ty = H * .56; c.scale(k, k); const cielo = c.createLinearGradient(0, 0, 0, ty); cielo.addColorStop(0, "#a09a90"); cielo.addColorStop(1, "#8a8378"); c.fillStyle = cielo; c.fillRect(0, 0, W, H);
   const s = H * .00118, fy = 1160 * s - H * .1; for (const m of [-1, 1]) c.drawImage(granito(), W / 2 + (m * 1000 - 500) * s, fy - 1160 * s, 1001 * s, 1160 * s);
-  fachada(c, W / 2, fy, s); const luz = c.createLinearGradient(0, 0, 0, ty); luz.addColorStop(0, "rgba(30,14,40,.12)"); luz.addColorStop(1, "rgba(30,14,40,.5)"); c.fillStyle = luz; c.fillRect(0, 0, W, ty);
+  fachada(c, W / 2, fy, s); const luz = c.createLinearGradient(0, 0, 0, ty); luz.addColorStop(0, "rgba(30,14,40,.12)"); luz.addColorStop(1, "rgba(30,14,40,.5)"); c.fillStyle = luz; c.fillRect(0, 0, W, ty); return cv; }
+function draw(c, W, H, elenco) {
+  if (!G) return; const g = geo(W, H), ty = H * .56, t = G.t; 
   const come = e => Math.sin(Math.min(1, e) * Math.PI), out = { x: W / 2, y: ty, t, el: come(G.el), ella: come(G.ella), pica: G.pica > 0 ? G.quema : "", fiesta: G.fiesta > 0 || G.fase === "fin" }; elenco(c, out);
   for (const q of ["el", "ella"]) { const m = out.mano && out.mano[q]; if (m && G[q] > .12) { const b = taco(G.boca[q], G[q] < .55 ? 1 : 0), z = .17, B = out.boca[q], k = Math.min(1, out[q] * 1.2); c.save(); c.translate(m[0] + (B[0] - m[0]) * k * .7, m[1] + (B[1] + 20 - m[1]) * k * .7); c.rotate(q === "el" ? -.15 : .15); c.drawImage(b, -180 * z, -130 * z, 360 * z, 260 * z); c.restore(); } if (m && G.pica > 0 && G.quema === q) for (let i = 0; i < 7; i++) { const l = (t * 1.6 + i / 7) % 1; c.fillStyle = `rgba(${255},${120 + l * 110 | 0},${60 + l * 160 | 0},${(1 - l) * .75})`; c.beginPath(); c.arc(out.boca[q][0] + (q === "el" ? 1 : -1) * l * 60 + Math.sin(i * 9) * 8, out.boca[q][1] - l * 46, 4 + l * 15, 0, 7); c.fill(); } }
   tablero(c, W, H, ty);
@@ -108,5 +110,5 @@ function draw(c, W, H, elenco) {
   if (G.fase === "juego" || G.fase === "listo") { const w = Math.min(300, W * .32), f = G.left / DUR; c.fillStyle = "rgba(34,16,40,.72)"; c.beginPath(); c.roundRect(24, 22, 150, 62, 18); c.fill(); c.drawImage(taco(1, 0), 32, 24, 76, 55); texto(String(G.n), 138, 54, 34, "#fff6e6"); c.fillStyle = "rgba(34,16,40,.72)"; c.beginPath(); c.roundRect(W - w - 104, 22, w, 34, 17); c.fill(); c.fillStyle = f < .25 ? "#ff5a3c" : G.fiesta > 0 ? "#ffd65c" : "#ffb347"; c.beginPath(); c.roundRect(W - w - 99, 27, Math.max(24, (w - 10) * f), 24, 12); c.fill(); if (G.racha > 2) { c.textAlign = "right"; texto("Racha " + G.racha, W - 108, 80, 24, "#ffd65c"); } }
 }
 $("tkGo").onclick = go; $("tkEnd").onclick = () => { $("takos").classList.add("hidden"); const f = io.fin; G = null; f(); };
-window.Takos = { start, update, draw, toca, tecla, fachada: (c, x, y, s, rotulo) => { io = io || { rotulo }; fachada(c, x, y, s, true); }, dbg: () => G, lugar: (i, W, H) => lugar(i, W, H) };
+window.Takos = { start, update, draw, toca, tecla, pared, local: rotulo => { io = io || { rotulo }; const v = lona(1000, 1160); fachada(v.getContext("2d"), 500, 1160, 1, true); return v; }, dbg: () => G, lugar: (i, W, H) => lugar(i, W, H) };
 })();

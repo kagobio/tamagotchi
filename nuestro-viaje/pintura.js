@@ -101,5 +101,5 @@ function cover(c, im, W, t) {
   const z = 1.03 + Math.sin(t * .12) * .018, k = VH / im.height * z, w = im.width * k, h = im.height * k; c.fillStyle = "#120b1c"; c.fillRect(0, 0, W, VH); c.drawImage(im, 0, (VH - h) * .12, w, h);
   const x = Math.min(w, W), a = x * .62, g = c.createLinearGradient(a, 0, x * .99, 0); g.addColorStop(0, "rgba(18,11,28,0)"); g.addColorStop(.55, "rgba(18,11,28,.72)"); g.addColorStop(1, "#120b1c"); c.fillStyle = g; c.fillRect(a, 0, W, VH);
 }
-window.Pintura = { VH, YO, SC, K, img, ready, back, couple, moto, cat, cover, cadence, get figuras() { return !!(img.tronco && img.zapato); } };
+window.Pintura = { U, TOP, TILE_H, roadTex, VH, YO, SC, K, img, ready, back, couple, moto, cat, cover, cadence, get figuras() { return !!(img.tronco && img.zapato); } };
 })();

@@ -18,7 +18,7 @@ Para saltar a un capítulo: `?cap=2` (0 a 4).
 Súbelo a un hosting estático con HTTPS y, en el móvil, «Añadir a pantalla de inicio».
 
 ## Controles
-Mantén pulsado para caminar · toca para saltar · toca a los gatos · teclado: flechas y espacio.
+En el móvil, botones en pantalla: flechas para caminar, salto y mano para usar lo que haya cerca. Los acertijos y los gatos se tocan directamente. Teclado: flechas, espacio y Enter.
 
 ## Aspecto pintado
 
@@ -35,3 +35,9 @@ El modelo y sus texturas están en `personajes/`, que no se sube al repositorio.
 ## Minijuego de tacos
 
 `takos.js`: 30 segundos para comer tacos de un plato giratorio. Se activa en el recuerdo que tenga `juego: "tacos"` y `rotulo` en `historia.js`; después se repite tocando la fachada.
+
+## Escenarios y rendimiento
+
+- `escena.js`: los fondos y edificios son láminas que se pintan una vez y solo se desplazan. Las figuras 3D van en su propio lienzo, entre uno de detrás (`#c`) y otro de delante (`#c2`). Si el móvil no llega, la resolución baja sola.
+- `lugares.js`: monumentos y objetos con los que se puede interactuar. Las imágenes de `lugares/` salen de modelos 3D propios.
+- En `historia.js`, cada capítulo puede llevar `lugares: [[x, nombre, zona]]` para el cartel de dónde se está, y `metro`, `portal` o `placa` para los rótulos.

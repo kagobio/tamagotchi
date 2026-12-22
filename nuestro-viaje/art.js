@@ -9,7 +9,9 @@ const fill = (c, col, f) => { c.fillStyle = col; c.beginPath(); f(c); c.fill(); 
 const rect = (c, col, x, y, w, h, r) => fill(c, col, c => r ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h));
 const line = (c, col, w, f) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = "round"; c.beginPath(); f(c); c.stroke(); };
 const vgrad = (c, y0, y1, ...cols) => { const g = c.createLinearGradient(0, y0, 0, y1); cols.forEach((k, i) => g.addColorStop(i / (cols.length - 1), k)); return g; };
-function glow(c, x, y, r, col, a) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(.4, rgba(col, a * .38)); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+const halos = new Map();
+function glow(c, x, y, r, col, a) { if (a <= .004) return; let h = halos.get(col); if (!h) { h = document.createElement("canvas"); h.width = h.height = 128; glowBase(h.getContext("2d"), 64, 64, 64, col, 1); halos.set(col, h); } const o = c.globalAlpha; c.globalAlpha = o * Math.min(1, a); c.drawImage(h, x - r, y - r, r * 2, r * 2); c.globalAlpha = o; }
+function glowBase(c, x, y, r, col, a) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(.4, rgba(col, a * .38)); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
 
 // ───── piezas ─────
 function ridge(c, W, base, amp, f, seed, top, bottom) {

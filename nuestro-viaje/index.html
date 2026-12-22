@@ -15,13 +15,18 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="c"></canvas>
+<div id="stage"><div id="mundo"></div><div id="wash"></div><div id="fijo"></div><canvas id="c"></canvas><canvas id="c2"></canvas><div id="borde"></div></div>
 <div class="bar top"></div><div class="bar bottom"></div>
 
-<div id="hud" class="hidden"><div id="hudChap"></div><div class="hudRow"><div id="hudCount" role="img"></div><span id="hudHearts"></span></div></div>
+<div id="hud" class="hidden"><div id="hudChap"></div><div id="hudPin"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7.500 7.500 0 0 0-7.500 7.500C4.500 15 12 22 12 22s7.500-7 7.500-12.500A7.500 7.500 0 0 0 12 2zm0 10.300a2.800 2.800 0 1 1 0-5.600 2.800 2.800 0 0 1 0 5.600z"/></svg><span id="hudPlace"></span></div><div class="hudRow"><div id="hudCount" role="img"></div><span id="hudHearts"></span><span id="hudSitios" role="img"></span></div></div>
 <button id="mapBtn" class="hidden" aria-label="Mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.500M15 6.500V20"/></svg></button>
 <button id="mute" class="hidden" aria-label="Silenciar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+<div id="pad" aria-hidden="true"><i id="padL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></i><i id="padR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></i></div>
+<button id="padUse" class="tecla" tabindex="-1"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 11V4.500a1.700 1.700 0 0 1 3.400 0V10l5 1.100c1.300.3 2.100 1.400 1.900 2.700l-.8 5A3.700 3.700 0 0 1 14.900 22H12a4 4 0 0 1-3-1.400L4.700 15.600c-.6-.8-.4-1.800.3-2.300.7-.5 1.600-.4 2.200.2z"/></svg></button>
+<button id="padJump" class="tecla" tabindex="-1" aria-label="Saltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button>
 <div id="hint" role="status"></div>
+<div id="placa"><b id="placaT"></b><span id="placaS"></span></div>
+<button id="mirOut" class="btn hidden">Volver al mirador</button>
 
 <div id="title" class="screen"><div class="titlebox">
   <h1 id="tTitle"></h1><p id="tSub"></p>
@@ -55,10 +60,12 @@
 <script src="art.js"></script>
 <script src="people.js"></script>
 <script src="pintura.js"></script>
+<script src="escena.js"></script>
 <script src="personajes/modelo3d.js"></script>
 <script src="personajes/texturas.js"></script>
 <script src="figuras3d.js"></script>
 <script src="puzzles.js"></script>
+<script src="lugares.js"></script>
 <script src="takos.js"></script>
 <script src="game.js"></script>
 </body>

@@ -1,10 +1,11 @@
 (() => {
 "use strict";
 const CFG = Object.assign(window.CONFIG, window.HISTORIA), $ = id => document.getElementById(id);
-const cv = $("c"), ctx = cv.getContext("2d"), acv = document.createElement("canvas"), actx = acv.getContext("2d");
+const cv = $("c"), cv2 = $("c2"), st = $("stage"), atras = cv.getContext("2d"), delante = cv2.getContext("2d");
+let ctx = atras; const acv = document.createElement("canvas"), actx = acv.getContext("2d");
 const { G: GROUND, mk, glow } = Art, { VH: H, YO, SC, img } = Pintura; let WORLD = 3750;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, wait = ms => new Promise(r => setTimeout(r, ms));
-const LAST = CFG.capitulos.length - 1, SPEED = 150, PZ = { madrid: 1.3, moto: 1, granada: 1.3, legazpi: 1.3, casa: 1.2 };
+const LAST = CFG.capitulos.length - 1, SPEED = 185, PZ = { madrid: 1.3, moto: 1, granada: 1.3, legazpi: 1.3, casa: 1.2 };
 
 // ───────────── Sonido: caja de música generada ─────────────
 const Snd = {
@@ -44,8 +45,11 @@ const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ cha
 const tema = () => S.mode === "title" ? "estrellas" : CFG.capitulos[S.chap].tema;
 
 function resize() {
-  const w = innerWidth, h = innerHeight; S.scale = h / H; S.k = S.scale * Math.min(devicePixelRatio || 1, 2); S.W = w / S.scale;
-  cv.width = acv.width = Math.round(w * S.k / S.scale); cv.height = acv.height = Math.round(h * S.k / S.scale);
+  const w = innerWidth, h = innerHeight; S.scale = h / H; S.W = w / S.scale; nitidez(); Escena.talla(S.scale, S.W);
+}
+/** Resolución de los lienzos: baja sola si el móvil no llega a tiempo. */
+function nitidez() {
+  S.q = Math.min(S.q || 2, devicePixelRatio || 1, 2); S.k = S.scale * S.q; for (const c of [cv, cv2]) { c.width = Math.round(innerWidth * S.q); c.height = Math.round(innerHeight * S.q); }
 }
 addEventListener("resize", resize); resize();
 
@@ -56,10 +60,21 @@ function buildChapter(i) {
   S.puzzle.solved = S.orbs[n - 1].got; S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.hinted = false; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
   S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map(c => ({ ...c, at: 0, up: 0, happy: 0, wait: 0, x: c.spots[0] })) : [];
   if (ch.tema === "madrid" || ch.tema === "legazpi") for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
+  Escena.monta(ch.tema); if (F3()) Figuras.luz(...SC[ch.tema].tint); S.fachada = null; Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
   Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cam = 0;
   $("hudChap").textContent = ch.titulo; hud(); store();
 }
-function hud() { $("hudCount").innerHTML = S.orbs.map(o => `<i class="${o.got ? "on" : ""}"></i>`).join(""); $("hudCount").setAttribute("aria-label", S.found + " de " + S.orbs.length + " recuerdos"); $("hudHearts").textContent = "♥ " + S.hset.size; }
+function hud() { $("hudCount").innerHTML = S.orbs.map(o => `<i class="${o.got ? "on" : ""}"></i>`).join(""); $("hudCount").setAttribute("aria-label", S.found + " de " + S.orbs.length + " recuerdos"); $("hudHearts").textContent = "♥ " + S.hset.size; $("hudSitios").textContent = Lugares.hechos + "/" + Lugares.total; $("hudSitios").setAttribute("aria-label", Lugares.hechos + " de " + Lugares.total + " sitios descubiertos"); }
+/** Lo que los escenarios pueden hacer en el juego. */
+const LG = {
+  nota: (f, d, v, len, tipo) => { if (Snd.ac && Snd.on) Snd.note(f, Snd.ac.currentTime + d + .02, v, len, tipo); }, di: s => hint(s, 3800), chispa: (x, y, c) => burst(x, y, 1, c), confeti: (x, y) => S.parts.push({ x, y, vx: (Math.random() - .5) * 90, vy: Math.random() * 30, life: 2 + Math.random(), c: ["#ffd65c", "#ff7a6e", "#8fd0ff", "#9ff0b0"][Math.random() * 4 | 0] }),
+  palomas: () => S.sprites.forEach(s => { s.vy = -220 - Math.random() * 120; s.vx = (Math.random() - .5) * 300; s.dir = Math.sign(s.vx) || 1; }), mapa: () => openMap(), baila: t => { S.bail = t; }, calla: t => { if (Snd.ac) Snd.next = Snd.ac.currentTime + t; },
+  mirador: it => { S.mode = "mirador"; S.keys = {}; S.v = 0; document.body.classList.add("mini"); hide("hud"); Lugares.mirador.abre(it); show("mirOut"); hint("Mueve el telescopio y busca el corazón", 5000); },
+  visto: id => S.foundSet.has("s" + S.chap + ":" + id), hallazgo: (it, x, y) => { S.foundSet.add("s" + S.chap + ":" + it.id); for (let i = 0; i < 5; i++) { S.hset.add("s" + S.chap + ":" + it.id + i); S.parts.push({ x: x + (Math.random() - .5) * 60, y, vx: (Math.random() - .5) * 60, vy: -40 - Math.random() * 40, life: 1.6, heart: 1, c: "#ff7a6e" }); } hud(); store(); if (Lugares.hechos === Lugares.total) setTimeout(() => hint("¡Habéis descubierto todo lo que hay aquí!", 4500), 3900); }
+};
+$("mirOut").onclick = () => { hide("mirOut"); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; };
+/** Cartel de dónde estáis: cambia al pasar de un sitio a otro. */
+function zona(x) { const z = CFG.capitulos[S.chap].lugares; if (!z) return; let k = z[0]; for (const q of z) if (x >= q[0]) k = q; if (S.zona === k) return; S.zona = k; $("hudPlace").textContent = k[1]; $("placaT").textContent = k[1]; $("placaS").textContent = k[2]; if (S.mode === "play") { $("placa").classList.add("on"); clearTimeout(zona.t); zona.t = setTimeout(() => $("placa").classList.remove("on"), 3200); } }
 /** Corazones por el camino: dibujan arcos que piden un salto. */
 function heartsFor(i, r) {
   S.hearts = []; const px = S.puzzle.x; let n = 0; for (let x = 330; x < WORLD - 420; x += S.moto ? 430 : 330) { if (Math.abs(x + 80 - px) < 400) continue; const kind = n++ % 3, m = kind === 2 ? 4 : 5; for (let j = 0; j < m; j++) { const u = j / (m - 1), y = kind === 0 ? 96 + Math.sin(u * Math.PI) * 98 : kind === 1 ? 62 : 92 + u * 82, id = i + ":" + S.hearts.length; S.hearts.push({ id, x: x + j * (S.moto ? 46 : 34), y: GROUND - y, got: S.hset.has(id), pop: 0 }); } }
@@ -83,16 +98,16 @@ async function playChat(ch) {
 }
 async function startChapter(i, from) {
   const seen = S.fin || i < S.max && S.revisit; S.mode = "intro"; S.auto = 0; await fade(true); hide("map"); hide("title"); hide("final"); hide("hud"); if (CFG.capitulos[i].chat && !seen) await playChat(CFG.capitulos[i].chat); document.body.classList.add("cine");
-  buildChapter(i); const ch = CFG.capitulos[i]; $("cNum").textContent = "Capítulo " + (i + 1); $("cTitle").textContent = ch.titulo; $("cSub").textContent = ch.subtitulo;
+  buildChapter(i); const ch = CFG.capitulos[i]; $("cNum").textContent = "Capítulo " + (i + 1) + (ch.lugares ? ". " + ch.lugares[0][1] + ", " + ch.lugares[0][2] : ""); $("cTitle").textContent = ch.titulo; $("cSub").textContent = ch.subtitulo;
   if (from === "right") { S.p.x = WORLD + 30; S.p.dir = S.flip = -1; S.cam = Math.max(0, WORLD - S.W); }
   show("hud"); show("mute"); show("mapBtn"); show("chapter"); S.auto = from === "right" ? WORLD - 330 : 190; await fade(false); await wait(seen ? 1100 : 2300);
-  $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play";
-  S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : i ? "Encontrad los recuerdos de este lugar" : matchMedia("(pointer:coarse)").matches ? "Mantén pulsado para caminar. Toca para saltar" : "Flechas para caminar, espacio para saltar", 5000);
+  $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play"; S.zona = null;
+  S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con el botón amarillo" : "Flechas para caminar, espacio para saltar", 5000);
 }
 /** Recuerdos con minijuego: se juega antes de abrir la tarjeta, y luego se repite tocando el local. */
 function playTacos(o, done) {
   S.mode = "juego"; S.keys = {}; S.ptr = null; S.v = 0; document.body.classList.add("mini"); hide("hud"); $("hint").classList.remove("on");
-  Takos.start({ titulo: o.m.titulo, rotulo: o.m.rotulo, record: S.tacos, guarda: n => { S.tacos = n; store(); }, chime: n => Snd.chime(n), blip: () => Snd.blip(), bocado: n => Snd.crunch(n), mal: () => Snd.burn(), fin: () => { document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; done(); } });
+  if (F3()) Figuras.luz("#ffffff", 0); Takos.start({ titulo: o.m.titulo, rotulo: o.m.rotulo, record: S.tacos, guarda: n => { S.tacos = n; store(); }, chime: n => Snd.chime(n), blip: () => Snd.blip(), bocado: n => Snd.crunch(n), mal: () => Snd.burn(), fin: () => { if (F3()) Figuras.luz(...SC[tema()].tint); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; done(); } });
 }
 const local = () => S.orbs.find(o => o.m.juego === "tacos"), repetir = o => playTacos(o, () => hint("Vuestro récord: " + S.tacos + " tacos"));
 function openCard(o) {
@@ -111,7 +126,7 @@ $("btnFree").onclick = () => { clearInterval(clockT); hide("final"); show("hud")
 /** Mapa: las zonas se abren al llegar a ellas en la historia. */
 function openMap() {
   if (S.mode !== "play") return; S.mode = "map"; S.keys = {}; const z = $("zones"); z.innerHTML = "";
-  CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; b.textContent = ok ? c.titulo : "Por descubrir"; if (ok) b.style.backgroundImage = `linear-gradient(rgba(20,10,40,.15),rgba(20,10,40,.45)),url(pintura/${SC[c.tema].far || SC[c.tema].tile}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
+  CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; b.textContent = ok ? c.titulo : "Por descubrir"; if (ok && c.lugares) { const s = document.createElement("small"); s.textContent = [...new Set(c.lugares.map(l => l[1]))].join(", "); b.append(s); } if (ok) b.style.backgroundImage = `linear-gradient(rgba(20,10,40,.15),rgba(20,10,40,.45)),url(pintura/${SC[c.tema].far || SC[c.tema].tile}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
   $("mapT").textContent = S.fin ? "¿A dónde vamos?" : "Nuestro mapa"; show("map"); Snd.blip();
 }
 const closeMap = () => { hide("map"); S.mode = "play"; };
@@ -121,42 +136,56 @@ $("btnContinue").onclick = () => { Snd.start(); startChapter(clamp(save.chap, 0,
 $("mute").onclick = () => { Snd.start(); Snd.toggle(); $("mute").classList.toggle("off", !Snd.on); $("mute").setAttribute("aria-pressed", !Snd.on); };
 
 // ───────────── Controles ─────────────
-cv.addEventListener("pointerdown", e => { if (S.mode === "juego") Takos.toca(e.clientX / S.scale, e.clientY / S.scale, S.W, H); });
-addEventListener("keydown", e => { if (S.mode === "juego" && !e.repeat && Takos.tecla(e.key, S.W, H)) e.preventDefault(); else if (S.mode === "play" && e.key === "Enter" && !e.repeat) { const o = local(); if (o && o.got && Math.abs(S.p.x - o.x) < 260) { e.preventDefault(); repetir(o); } } });
+st.addEventListener("pointerdown", e => { if (S.mode === "juego") Takos.toca(e.clientX / S.scale, e.clientY / S.scale, S.W, H); });
+addEventListener("keydown", e => { if (S.mode === "juego" && !e.repeat && Takos.tecla(e.key, S.W, H)) e.preventDefault(); else if (S.mode === "mirador") { S.keys[e.key] = true; if (e.key === "Escape") $("mirOut").click(); } else if (S.mode === "play" && e.key === "Enter" && !e.repeat && document.activeElement.tagName !== "BUTTON") { if (accion()) e.preventDefault(); } });
+/** Botones en pantalla. El pulgar puede deslizarse de una flecha a otra sin levantarse. */
+const tactil = () => { if (!S.tactil) { S.tactil = true; document.body.classList.add("tactil"); } }; if (matchMedia("(pointer:coarse)").matches) tactil(); addEventListener("touchstart", tactil, { passive: true });
+const pad = $("pad"), dedo = (d) => { S.pad = d; $("padL").classList.toggle("on", d < 0); $("padR").classList.toggle("on", d > 0); }, haz = e => { const b = pad.getBoundingClientRect(); dedo(e.clientX < b.left + b.width / 2 ? -1 : 1); };
+pad.addEventListener("pointerdown", e => { e.preventDefault(); Snd.start(); S.padId = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (x) {} haz(e); }); pad.addEventListener("pointermove", e => { if (S.pad && e.pointerId === S.padId) haz(e); });
+for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(n, e => { if (e.pointerId === S.padId) dedo(0); });
+addEventListener("contextmenu", e => { if (S.tactil) e.preventDefault(); });
+$("padJump").addEventListener("pointerdown", e => { e.preventDefault(); Snd.start(); jump(); });
+const accion = () => { const o = local(); if (o && o.got && Math.abs(S.p.x - o.x) < 260) { repetir(o); return true; } return Lugares.tecla(S.p.x); };
+$("padUse").addEventListener("pointerdown", e => { e.preventDefault(); Snd.start(); if (S.mode === "play") accion(); });
 const jump = () => { if (S.mode !== "play") return; if (S.p.ground) { S.p.vy = -690; S.p.ground = false; S.squash = -.5; S.buf = 0; Snd.blip(); } else S.buf = .14; };
 addEventListener("keydown", e => { if (S.mode !== "play") return; S.keys[e.key] = true; if (e.key === " " || e.key === "ArrowUp") { if (!e.repeat) jump(); e.preventDefault(); } });
-addEventListener("keyup", e => S.keys[e.key] = false); addEventListener("blur", () => { S.keys = {}; S.ptr = null; });
-cv.addEventListener("pointerdown", e => { Snd.start(); S.ptr = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; });
-cv.addEventListener("pointermove", e => { if (S.ptr) { S.ptr.x = e.clientX; S.ptr.y = e.clientY; } });
+addEventListener("keyup", e => S.keys[e.key] = false); addEventListener("blur", () => { S.keys = {}; S.ptr = null; dedo(0); });
+st.addEventListener("pointerdown", e => { Snd.start(); S.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; });
+st.addEventListener("pointermove", e => { if (S.ptr && e.pointerId === S.ptr.id) { if (S.mode === "mirador") Lugares.mirador.mueve((e.clientX - S.ptr.x) / innerHeight * .26, (e.clientY - S.ptr.y) / innerHeight * .46); S.ptr.x = e.clientX; S.ptr.y = e.clientY; } });
 addEventListener("pointercancel", () => S.ptr = null);
-addEventListener("pointerup", () => {
-  const q = S.ptr; S.ptr = null; if (!q || S.mode !== "play" || performance.now() - q.t > 240 || Math.hypot(q.x - q.x0, q.y - q.y0) > 14) return;
+addEventListener("pointerup", e => {
+  if (S.ptr && e.pointerId !== S.ptr.id) return; const q = S.ptr; S.ptr = null; if (!q || S.mode !== "play" || performance.now() - q.t > 240 || Math.hypot(q.x - q.x0, q.y - q.y0) > 14) return;
   const x = q.x / S.scale + S.cam, y = q.y / S.scale - YO, P = S.puzzle, z = PZ[tema()];
   if (Math.abs(S.p.x - P.x) < 640 && P.tap(P.x + (x - P.x) / z, GROUND + (y - GROUND) / z)) return;
   const L = local(); if (L && L.got && Math.abs(x - L.x) < 150 && y > GROUND - 360 && y < GROUND && Math.abs(S.p.x - L.x) < 420) return repetir(L);
+  if (Lugares.toca(x, y, S.p.x)) return;
   const c = S.home && S.cats.find(c => c.up > .5 && Math.hypot(c.x - x, catY(c) - 34 - y) < 52); if (c) { c.happy = 2.2; Snd.purr(); if (CFG.gatos) hint(CFG.gatos[c.old], 1600); for (let i = 0; i < 5; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 20, y: catY(c) - 70, vx: (Math.random() - .5) * 20, vy: -34 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); return; }
-  jump();
+  if (!S.tactil) jump();
 });
 function burst(x, y, n, c = "#ffeeb8") { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 150; S.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: .7 + Math.random() * .7, c }); } }
 
 // ───────────── Simulación ─────────────
 function follow(a, tx, dt, ease) { const dx = tx - a.x, v = clamp(dx * ease, -SPEED * 1.5, SPEED * 1.5); a.x += v * dt; const sp = Math.abs(v); if (sp > 8) a.dir = Math.sign(v); a.walk = lerp(a.walk, clamp(sp / SPEED, 0, 1), Math.min(1, dt * 10)); a.ph += dt * 11.6 * sp / SPEED; return sp; }
 function update(dt) {
-  S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "title" || !S.puzzle) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
-  if (S.mode === "play") { if (S.keys.ArrowRight || S.keys.d) dir = 1; else if (S.keys.ArrowLeft || S.keys.a) dir = -1; else if (S.ptr && performance.now() - S.ptr.t > 130) { const dx = S.ptr.x / S.scale + S.cam - p.x; if (Math.abs(dx) > 26) dir = Math.sign(dx); } }
+  S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "mirador") return Lugares.mirador.update(dt, S.keys); if (S.mode === "title" || !S.puzzle) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
+  if (S.mode === "play") { if (S.pad) dir = S.pad; else if (S.keys.ArrowRight || S.keys.d) dir = 1; else if (S.keys.ArrowLeft || S.keys.a) dir = -1; else if (!S.tactil && S.ptr && performance.now() - S.ptr.t > 130) { const dx = S.ptr.x / S.scale + S.cam - p.x; if (Math.abs(dx) > 26) dir = Math.sign(dx); } }
   else if (S.auto && Math.abs(p.x - S.auto) > 12) dir = Math.sign(S.auto - p.x);
-  S.hold = dir && dir === S.hd ? (S.hold || 0) + dt : 0; S.hd = dir; S.run = lerp(S.run, S.hold > .9 && S.mode === "play" ? 1 : 0, Math.min(1, dt * 2.4)); const V = SPEED * (S.moto ? 2.5 : 1 + S.run * .85);
+  S.hold = dir && dir === S.hd ? (S.hold || 0) + dt : 0; S.hd = dir; S.run = lerp(S.run, S.hold > .4 && S.mode === "play" ? 1 : 0, Math.min(1, dt * 2.4)); const V = SPEED * (S.moto ? 2.5 : 1 + S.run * .85);
   S.v = lerp(S.v || 0, dir * V, Math.min(1, dt * (S.moto ? 4 : 11))); S.dist += Math.abs(S.v) * dt; if (dir) p.dir = dir; p.x += S.v * dt; if (S.mode === "play") p.x = clamp(p.x, 70, WORLD - 60); p.walk = lerp(p.walk, Math.abs(S.v) / V, Math.min(1, dt * 12)); p.ph += Math.abs(S.v) * dt * Pintura.cadence(S.run); S.flip = clamp(S.flip + p.dir * dt * 11, -1, 1);
   if (!p.ground) { p.vy += 1720 * dt; p.y += p.vy * dt; if (p.y >= GROUND) { p.y = GROUND; p.ground = true; S.squash = .8; if (S.buf > 0) setTimeout(jump); for (let i = 0; i < 6; i++) S.parts.push({ x: p.x, y: GROUND, vx: (Math.random() - .5) * 120, vy: -20 - Math.random() * 30, life: .4, c: "rgba(255,245,225,.7)" }); } }
   follow(g, p.x - p.dir * 54, dt, 15); if (Math.abs(p.x - g.x) < 70) g.dir = p.dir; g.y = lerp(g.y, p.y, Math.min(1, dt * 11)); if (GROUND - g.y < .6) g.y = GROUND;
   if (S.home) { // los gatos juegan al escondite: al acercaros se agachan y asoman más adelante
     S.cats.forEach(c => { c.happy = Math.max(0, c.happy - dt); const near = Math.abs(c.x - p.x) < 105, last = c.at >= c.spots.length - 1; if (near && !last && !c.hide && S.mode === "play") { c.hide = .9; Snd.purr(); c.happy = .9; for (let i = 0; i < 4; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 24, y: catY(c) - 70, vx: (Math.random() - .5) * 24, vy: -40 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); } if (c.hide) { c.hide -= dt; if (c.hide <= .35) c.up = lerp(c.up, 0, Math.min(1, dt * 14)); if (c.hide <= 0) { c.hide = 0; c.at++; c.x = c.spots[c.at]; c.up = 0; } } else c.up = lerp(c.up, 1, Math.min(1, dt * 7)); }); }
-  S.cam = clamp(lerp(S.cam, p.x + S.v * .35 - S.W * (S.lead = lerp(S.lead || .4, p.dir > 0 ? .38 : .62, Math.min(1, dt * 1.6))), Math.min(1, dt * 5)), 0, Math.max(0, WORLD - S.W));
+  S.lead = lerp(S.lead || .4, p.dir > 0 ? .38 : .62, Math.min(1, dt * 1.6)); let mira = p.x + S.v * .35 - S.W * S.lead; const P = S.puzzle, cx = p.x - P.x;
+  S.foco = lerp(S.foco || 0, S.mode === "play" && !P.solved && Math.abs(cx) < 380 ? 1 : 0, Math.min(1, dt * 3)); // cerca del acertijo, la cámara lo deja entre los botones
+  if (S.foco > .01) mira = lerp(mira, P.x + cx * .7 - (S.tactil ? (S.W + 150 / S.scale * .5) / 2 : S.W / 2), S.foco);
+  S.cam = clamp(lerp(S.cam, mira, Math.min(1, dt * 5)), 0, Math.max(0, WORLD - S.W));
   S.puzzle.update(dt, S.mode === "play" && Math.abs(p.x - S.puzzle.x) < 380);
   if (S.mode === "play" && !S.hinted && !S.puzzle.solved && Math.abs(p.x - S.puzzle.x) < 420) { S.hinted = true; hint(S.puzzle.hint, 7000); }
   for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got || o.locked && !S.puzzle.solved) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36) && Math.abs(o.y - (p.y - 88)) < 44) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); if (o.m.juego === "tacos") playTacos(o, () => openCard(o)); else openCard(o); } }
-  for (const h of S.hearts) { if (h.got) { h.pop = Math.min(1, h.pop + dt * 3); continue; } if ((S.mode === "play" || S.mode === "intro") && Math.abs(h.x - p.x) < (S.moto ? 62 : 44) && h.y > p.y - 176 && h.y < p.y - 4) { h.got = true; S.hset.add(h.id); S.streak = S.t - (S.last || 0) < 1.1 ? S.streak + 1 : 0; S.last = S.t; Snd.pick(S.streak); burst(h.x, h.y, 5, "#ffc9bd"); hud(); } }
+  for (const h of S.hearts) { if (h.got) { h.pop = Math.min(1, h.pop + dt * 3); continue; } if ((S.mode === "play" || S.mode === "intro") && Math.abs(h.x - p.x) < (S.moto ? 62 : 44) && h.y > p.y - 176 && h.y < p.y - 4) { h.got = true; S.hset.add(h.id); S.streak = S.t - (S.last || 0) < 1.1 ? (S.streak || 0) + 1 : 0; S.last = S.t; Snd.pick(S.streak); burst(h.x, h.y, 5, "#ffc9bd"); hud(); } }
   for (const s of S.sprites) { const d = s.x - p.x; s.ph += dt; if (Math.abs(d) < 95 && s.y >= GROUND && S.mode === "play") { s.vy = -210 - Math.random() * 90; s.vx = (Math.sign(d) || 1) * (110 + Math.random() * 90); s.dir = Math.sign(s.vx); } if (s.y < GROUND || s.vy < 0) { s.vy += 190 * dt; s.y = Math.min(GROUND, s.y + s.vy * dt); s.x = clamp(s.x + s.vx * dt, 40, WORLD - 40); if (s.y >= GROUND) s.vy = s.vx = 0; } }
+  Lugares.update(dt, p.x, S.mode === "play"); if (S.mode === "play" || S.mode === "intro") zona(p.x); S.bail = Math.max(0, (S.bail || 0) - dt);
   S.gate.a = lerp(S.gate.a, S.gate.open ? 1 : 0, Math.min(1, dt * 2));
   const gx = S.gate.x - (S.chap === LAST ? 24 : 14);
   if (S.mode === "play" && p.x > gx) { if (!S.gate.open) { p.x = gx; S.v = 0; if (dir > 0) hint(S.puzzle.solved ? "Aún queda algún recuerdo por el camino" : "Antes hay que resolver el acertijo del camino", 2500); } else if (S.chap === LAST) { if (!S.fin) showFinal(); else p.x = gx; } else { S.mode = "exit"; S.auto = WORLD + 60; startChapter(S.chap + 1); } }
@@ -196,39 +225,47 @@ function cast(draw, f = 1) {
   const k = S.k, [col, a0] = SC[tema()].tint, a = a0 * f; actx.setTransform(1, 0, 0, 1, 0, 0); actx.globalCompositeOperation = "source-over"; actx.clearRect(0, 0, acv.width, acv.height); actx.setTransform(k, 0, 0, k, -S.cam * k, YO * k); draw(actx);
   actx.setTransform(k, 0, 0, k, 0, 0); actx.globalCompositeOperation = "source-atop"; actx.fillStyle = Art.vgrad(actx, 280, GROUND + YO + 6, Art.rgba(col, a * .6), Art.rgba(col, a * 1.5)); actx.fillRect(0, 0, S.W, H); ctx.drawImage(acv, S.cam, -YO, S.W, H);
 }
+const F3 = () => window.Figuras && Figuras.ok;
+/** Dónde coloca la gráfica a las figuras. */
+const marco = (ox, oy) => ({ dom: 1, s: S.scale, ox: ox * S.scale, oy: oy * S.scale });
 const catY = c => c.at === 2 ? GROUND - 100 : GROUND - 46;
 function crate(x) { const { rect, vgrad } = Art; rect(ctx, "#8a5a38", x - 42, GROUND - 48, 84, 50, 1); rect(ctx, vgrad(ctx, GROUND - 46, GROUND, "#cf9c63", "#a9743f"), x - 41, GROUND - 46, 82, 47, 1); rect(ctx, "rgba(255,236,200,.45)", x - 7, GROUND - 46, 14, 47); Art.line(ctx, "rgba(74,42,24,.75)", 1.4, c => c.rect(x - 42, GROUND - 48, 84, 50)); Art.fill(ctx, "#ddb078", c => { c.moveTo(x - 42, GROUND - 48); c.lineTo(x - 58, GROUND - 33); c.lineTo(x - 40, GROUND - 30); c.lineTo(x - 30, GROUND - 48); }); Art.fill(ctx, "#ddb078", c => { c.moveTo(x + 42, GROUND - 48); c.lineTo(x + 58, GROUND - 33); c.lineTo(x + 40, GROUND - 30); c.lineTo(x + 30, GROUND - 48); }); }
 const heartPath = (c, x, y, s) => { c.beginPath(); c.moveTo(x, y + 7 * s); c.bezierCurveTo(x - 13 * s, y - 2 * s, x - 7 * s, y - 11 * s, x, y - 4 * s); c.bezierCurveTo(x + 7 * s, y - 11 * s, x + 13 * s, y - 2 * s, x, y + 7 * s); };
 function hearts() { for (const h of S.hearts) { if (h.x < S.cam - 20 || h.x > S.cam + S.W + 20 || h.pop >= 1) continue; const y = h.y + Math.sin(S.t * 3 + h.x * .02) * 3 - h.pop * 34, s = (1 + Math.sin(S.t * 5 + h.x * .03) * .07) * (1 - h.pop * .5); ctx.globalAlpha = 1 - h.pop; ctx.fillStyle = "rgba(60,12,30,.45)"; heartPath(ctx, h.x, y + 1.5, s * 1.16); ctx.fill(); ctx.fillStyle = "#ff7a6e"; heartPath(ctx, h.x, y, s); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.ellipse(h.x - 3.4 * s, y - 3.4 * s, 2 * s, 1.4 * s, -.6, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
 const soft = (x, y, w, d) => { const f = 1 - clamp((GROUND - y) / 200, 0, .65); ctx.save(); ctx.translate(x, GROUND + d); ctx.scale(1, .13); const g = ctx.createRadialGradient(0, 0, w * .15 * f, 0, 0, w * f); g.addColorStop(0, `rgba(20,10,34,${.62 * f})`); g.addColorStop(.6, `rgba(20,10,34,${.3 * f})`); g.addColorStop(1, "rgba(20,10,34,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, w, 0, 7); ctx.fill(); ctx.restore(); };
 const shadow = (x, y, w, d = 3) => { const f = 1 - clamp((GROUND - y) / 180, 0, .7); ctx.fillStyle = `rgba(24,14,40,${.26 * f})`; ctx.beginPath(); ctx.ellipse(x, GROUND + d, w * f, 5 * f, 0, 0, 7); ctx.fill(); };
+const limpia = c => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(S.k, 0, 0, S.k, 0, 0); };
+/** Tres planos: detrás (ctx=atras), las figuras 3D en su propio lienzo, y delante. Los fondos los mueve Escena. */
 function render() {
-  ctx.setTransform(S.k, 0, 0, S.k, 0, 0); if (S.mode === "title" || !S.puzzle) return title();
-  if (S.mode === "juego") { Takos.draw(ctx, S.W, H, (c, p) => { if (window.Figuras && Figuras.ok) return Figuras.comer(c, p); c.save(); c.translate(p.x, p.y + 190); c.scale(2.6, 2.6); for (const [w, x] of [["el", -40], ["ella", 40]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: "moto" }); c.restore(); }); return vignette(); }
-  const id = tema(), p = S.p, g = S.g, z = PZ[id], P = S.puzzle; Pintura.back(ctx, id, S.cam, S.W, S.t); motes(id);
-  ctx.save(); ctx.translate(-S.cam, YO); const F3 = window.Figuras && Figuras.ok, real = Pintura.figuras;
-  ctx.save(); ctx.translate(S.gate.x, GROUND); ctx.scale(1.28, 1.28); ctx.translate(-S.gate.x, -GROUND); gate(); ctx.restore(); if (Math.abs(P.x - S.cam - S.W / 2) < S.W / 2 + 420) { ctx.save(); ctx.translate(P.x, GROUND); ctx.scale(z, z); ctx.translate(-P.x, -GROUND); P.draw(ctx, S.t); ctx.restore(); }
-  const L = local(); if (L && Math.abs(L.x - S.cam - S.W / 2) < S.W / 2 + 260) Takos.fachada(ctx, L.x, GROUND + 2, .33, L.m.rotulo);
-  S.sprites.forEach(s => { shadow(s.x, s.y, 10); pigeon(s); }); if (F3) soft(p.x, p.y, S.moto ? 122 : 84, S.moto ? 24 : 3); else if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
+  limpia(delante); ctx = atras; if (S.mode === "title" || !S.puzzle) { Escena.pon("lienzo"); limpia(ctx); return title(); }
+  if (S.mode === "mirador") { Escena.pon("lienzo"); limpia(ctx); return Lugares.mirador.dibuja(ctx, S.W, H); }
+  if (S.mode === "juego") { Escena.pon("mesa", () => Takos.pared(S.W, H, S.k)); return Takos.draw(delante, S.W, H, (c, p) => { if (F3()) { const m = marco(0, 0); Figuras.comer(m, p); return; } c.save(); c.translate(p.x, p.y + 190); c.scale(2.6, 2.6); for (const [w, x] of [["el", -40], ["ella", 40]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: "moto" }); c.restore(); }); }
+  limpia(ctx); Escena.pon("juego"); const id = tema(), p = S.p, g = S.g, z = PZ[id], P = S.puzzle, tres = F3(), real = Pintura.figuras; Escena.mueve(S.cam); motes(id);
+  ctx.save(); ctx.translate(-S.cam, YO); Lugares.fondo(ctx, S.cam, S.W);
+  ctx.save(); ctx.translate(S.gate.x, GROUND); ctx.scale(1.28, 1.28); ctx.translate(-S.gate.x, -GROUND); if (S.gate.x < S.cam + S.W + 420) gate(); ctx.restore(); if (Math.abs(P.x - S.cam - S.W / 2) < S.W / 2 + 420) { ctx.save(); ctx.translate(P.x, GROUND); ctx.scale(z, z); ctx.translate(-P.x, -GROUND); P.draw(ctx, S.t); ctx.restore(); }
+  const L = local(); if (L) Escena.capa("takos", () => S.fachada = Takos.local(L.m.rotulo), L.x - 165, GROUND + 2 - 383, 330, 383); Escena.cierra(S.cam, S.W);
+  S.sprites.forEach(s => { if (s.x > S.cam - 30 && s.x < S.cam + S.W + 30) { shadow(s.x, s.y, 10); pigeon(s); } }); if (tres) soft(p.x, p.y, S.moto ? 122 : 84, S.moto ? 24 : 3); else if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
   const dx = p.x - g.x, hold = p.dir === g.dir && dx * p.dir > 34 && dx * p.dir < 80, hand = hold ? { x: (p.x + g.x) / 2 + p.dir * 3, y: (p.y + g.y) / 2 - 47 + Math.sin(p.ph * 2) * 1.4 * p.walk } : null, base = { outfit: id, t: S.t };
   if (S.moto) { const q = p.x + p.dir * 48, y = p.y - 52, f = ctx.createLinearGradient(q, 0, q + p.dir * 230, 0); f.addColorStop(0, "rgba(255,240,190,.5)"); f.addColorStop(1, "rgba(255,240,190,0)"); ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(q, y - 4); ctx.lineTo(q + p.dir * 230, y - 22); ctx.lineTo(q + p.dir * 230, GROUND + 34); ctx.lineTo(q, y + 7); ctx.fill(); }
   hearts(); if (S.home) S.cats.forEach(c => { if (c.at < 2) { if (real) Pintura.cat(ctx, c.kind, c.x, catY(c), c.up, S.t, c.happy); else People.cat(ctx, c.old, { x: c.x, y: catY(c) + 40 * (1 - c.up), dir: -1, sit: true, t: S.t }); } }), S.cats.forEach(c => c.spots.slice(0, 2).forEach(crate));
   const walk = Math.min(1, p.walk);
-  if (F3) cast(c => S.moto ? Figuras.moto(c, { x: p.x, y: p.y + 26, dir: p.dir, dist: S.dist, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Figuras.couple(c, { x: p.x, y: p.y + 4, dir: p.dir, walk, run: S.run, air: !p.ground, vy: p.vy, squash: S.squash, t: S.t }), .5);
+  const m = marco(-S.cam, YO);
+  if (tres) (c => S.moto ? Figuras.moto(c, { x: p.x, y: p.y + 26, dir: p.dir, dist: S.dist, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Figuras.couple(c, { x: p.x, y: p.y + 4, dir: p.dir, walk, run: S.run, air: !p.ground, vy: p.vy, squash: S.squash, baila: S.bail > 0, t: S.t }))(m);
   else if (real) cast(c => S.moto ? Pintura.moto(c, { x: p.x, y: p.y + 26, flip: S.flip || .01, dist: S.dist * p.dir, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Pintura.couple(c, { x: p.x, y: p.y + 2, flip: S.flip || .01, ph: p.ph, walk, run: S.run, air: !p.ground, squash: S.squash, t: S.t }));
   else cast(c => { if (S.moto) return People.moto(c, { ...base, x: p.x, y: p.y + 4, dir: p.dir, walk: p.walk, dist: S.dist, air: !p.ground }); People.person(c, "ella", { ...base, x: g.x, y: g.y, dir: g.dir, ph: g.ph, walk: g.walk, air: GROUND - g.y > 6, hand, hold: "near" }); People.person(c, "el", { ...base, x: p.x, y: p.y, dir: p.dir, ph: p.ph, walk: p.walk, air: !p.ground, hand, hold: "far" }); });
-  S.orbs.forEach(orb);
+  ctx.restore(); ctx = delante; ctx.save(); ctx.translate(-S.cam, YO); Lugares.frente(ctx, S.cam, S.W); S.orbs.forEach(orb); if (S.mode === "play") Lugares.avisos(ctx, S.cam, S.W, p.x);
   for (const q of S.parts) { ctx.globalAlpha = clamp(q.life * 1.6, 0, 1); ctx.fillStyle = q.c; ctx.beginPath(); if (q.heart) { const { x, y } = q; ctx.moveTo(x, y + 5); ctx.bezierCurveTo(x - 9, y - 1, x - 5, y - 8, x, y - 3); ctx.bezierCurveTo(x + 5, y - 8, x + 9, y - 1, x, y + 5); } else ctx.arc(q.x, q.y, 1.9, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; ctx.restore();
-  vignette();
 }
-function vignette() { const v = ctx.createRadialGradient(S.W / 2, H * .5, H * .5, S.W / 2, H * .5, Math.max(S.W, H) * .72); v.addColorStop(0, "rgba(16,8,32,0)"); v.addColorStop(1, "rgba(16,8,32,.3)"); ctx.fillStyle = v; ctx.fillRect(0, 0, S.W, H); }
-function title() { S.cam = 0; Pintura.cover(ctx, img.retrato || img.madrid, S.W, S.t); motes("estrellas"); vignette(); }
+function title() { S.cam = 0; Pintura.cover(ctx, img.retrato || img.madrid, S.W, S.t); motes("estrellas"); }
 
 // ───────────── Arranque ─────────────
 $("tTitle").textContent = CFG.titulo; $("tSub").textContent = CFG.subtitulo; if (save.found.length || save.chap) show("btnContinue");
 const q = new URLSearchParams(location.search);
-if (q.has("cap")) { const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }
-window.__nv = S; Promise.all([Pintura.ready, window.Figuras && Figuras.ready]).then(start); function start() { let last = performance.now(), failed = "";
-(function loop(now) { const dt = clamp((now - last) / 1000, 0, .05); last = now; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
+if (q.has("cap")) { document.fonts && document.fonts.load("800 17px Nunito").catch(() => {}); const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }
+window.__nv = S; Promise.all([Pintura.ready, Lugares.ready, window.Figuras && Figuras.ready]).then(start); function start() { resize(); /* las pinturas ya están: monta el escenario si se abrió antes de tiempo */ if (F3()) { Figuras.lienzo.classList.add("gl"); st.insertBefore(Figuras.lienzo, cv2); if (S.puzzle) Figuras.luz(...SC[tema()].tint); }
+let media = 16, espera = 0, last = performance.now(), failed = "";
+(function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); espera = 0; }
+  const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = local(), u = o && o.got && Math.abs(S.p.x - o.x) < 260 ? "Comer tacos" : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
+  try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
