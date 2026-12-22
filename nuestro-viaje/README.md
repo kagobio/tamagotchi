@@ -19,3 +19,9 @@ Súbelo a un hosting estático con HTTPS y, en el móvil, «Añadir a pantalla d
 
 ## Controles
 Mantén pulsado para caminar · toca para saltar · toca a los gatos · teclado: flechas y espacio.
+
+## Aspecto pintado
+
+- `pintura/`: escenarios. `pintura.js` los monta por capas y anima las figuras por piezas.
+- `personajes/` (ignorado por git): `tronco.webp`, `zapato.webp`, `retrato.webp`, `rubio.webp`, `lola.webp`. Sin esa carpeta, el juego usa las figuras dibujadas de `people.js`.
+- Al acabar la historia se puede pasear libremente entre las zonas con el mapa.

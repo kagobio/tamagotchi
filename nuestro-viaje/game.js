@@ -2,9 +2,9 @@
 "use strict";
 const CFG = Object.assign(window.CONFIG, window.HISTORIA), $ = id => document.getElementById(id);
 const cv = $("c"), ctx = cv.getContext("2d"), acv = document.createElement("canvas"), actx = acv.getContext("2d");
-const { H, G: GROUND, WORLD, mk, glow } = Art;
+const { G: GROUND, mk, glow } = Art, { VH: H, YO, SC, img } = Pintura; let WORLD = 3750;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, wait = ms => new Promise(r => setTimeout(r, ms));
-const LAST = CFG.capitulos.length - 1, SPEED = 172, PZ = { madrid: 1.3, moto: 1, granada: 1.3, legazpi: 1.3, casa: 1.2 };
+const LAST = CFG.capitulos.length - 1, SPEED = 150, PZ = { madrid: 1.3, moto: 1, granada: 1.3, legazpi: 1.3, casa: 1.2 };
 
 // ───────────── Sonido: caja de música generada ─────────────
 const Snd = {
@@ -24,38 +24,44 @@ const Snd = {
   },
   chime(n = 0) { if (!this.ac || !this.on) return; const sc = [523.3, 587.3, 659.3, 784, 880, 1046.5], t = this.ac.currentTime; [0, 2, 4].forEach((k, i) => this.note(sc[(n + k) % 6] * (n + k > 5 ? 2 : 1), t + i * .08, .12, 1.3)); },
   blip() { if (this.ac && this.on) this.note(520, this.ac.currentTime, .06, .16, "sine"); },
+  pick(n) { if (this.ac && this.on) this.note([523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5][n % 8], this.ac.currentTime, .075, .5); },
   purr() { if (!this.ac || !this.on) return; const ac = this.ac, t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(620, t); o.frequency.linearRampToValueAtTime(880, t + .12); o.frequency.exponentialRampToValueAtTime(480, t + .42); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .06); g.gain.exponentialRampToValueAtTime(.001, t + .46); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + .5); },
   toggle() { this.on = !this.on; if (this.out) this.out.gain.value = this.on ? .6 : 0; }
 };
 
 // ───────────── Estado ─────────────
 let save = { chap: 0, found: [] }; try { save = JSON.parse(localStorage.getItem("nv-save")) || save; } catch (e) {}
+save.max = Math.max(save.max || 0, save.chap || 0);
 const S = {
   mode: "title", chap: 0, t: 0, cam: 0, W: 800, scale: 1, k: 1, keys: {}, ptr: null, auto: 0, fade: 0,
   p: { x: 140, y: GROUND, vy: 0, dir: 1, ph: 0, walk: 0, ground: true }, g: { x: 80, y: GROUND, dir: 1, ph: 1, walk: 0 },
-  cats: [{ kind: "naranja", off: 62, home: 700 }, { kind: "negro", off: 116, home: 768 }].map(c => ({ ...c, x: 0, y: GROUND, dir: 1, ph: 0, walk: 0, idle: 0, happy: 0 })),
+  cats: [], hearts: [], max: save.max, fin: !!save.fin, hset: new Set(save.hearts || []),
   orbs: [], sprites: [], parts: [], found: 0, foundSet: new Set(save.found), gate: { x: WORLD - 170, open: false, a: 0 }, puzzle: null
 };
-const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, found: [...S.foundSet] })); } catch (e) {} };
+const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, max: S.max, fin: S.fin, found: [...S.foundSet], hearts: [...S.hset] })); } catch (e) {} };
 const tema = () => S.mode === "title" ? "estrellas" : CFG.capitulos[S.chap].tema;
 
 function resize() {
   const w = innerWidth, h = innerHeight; S.scale = h / H; S.k = S.scale * Math.min(devicePixelRatio || 1, 2); S.W = w / S.scale;
   cv.width = acv.width = Math.round(w * S.k / S.scale); cv.height = acv.height = Math.round(h * S.k / S.scale);
 }
-let baked = ""; const rebake = () => { const key = tema() + cv.width + "x" + cv.height; if (key !== baked && S.W > 300) { baked = key; Art.bake(tema(), S.W, S.k); } };
-addEventListener("resize", () => { resize(); clearTimeout(resize.t); resize.t = setTimeout(rebake, 180); }); resize();
+addEventListener("resize", resize); resize();
 
 function buildChapter(i) {
-  S.chap = i; const ch = CFG.capitulos[i], r = mk(97 + i * 31), n = ch.recuerdos.length;
-  S.puzzle = Puzzles.make(ch.tema, { chime: k => Snd.chime(k), blip: () => Snd.blip(), solve: puzzleSolved });
-  S.orbs = ch.recuerdos.map((m, k) => { const locked = k === n - 1; return { m, k, locked, x: locked ? S.puzzle.x : 640 + k * (1080 / Math.max(1, n - 2)), y: GROUND - (locked ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
-  S.puzzle.solved = S.orbs[n - 1].got; S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.found === n; S.gate.a = 0; S.hinted = false; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0;
+  S.chap = i; S.max = Math.max(S.max, i); WORLD = SC[CFG.capitulos[i].tema].world; S.gate.x = WORLD - 170; const px = WORLD === 2500 ? 1560 : WORLD === 5000 ? 3300 : 2500; const ch = CFG.capitulos[i], r = mk(97 + i * 31), n = ch.recuerdos.length;
+  S.puzzle = Puzzles.make(ch.tema, { chime: k => Snd.chime(k), blip: () => Snd.blip(), solve: puzzleSolved }, px);
+  S.orbs = ch.recuerdos.map((m, k) => { const locked = k === n - 1; return { m, k, locked, x: locked ? S.puzzle.x : 720 + k * ((px - 1420) / Math.max(1, n - 2)), y: GROUND - (locked ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
+  S.puzzle.solved = S.orbs[n - 1].got; S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.hinted = false; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
+  S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map(c => ({ ...c, at: 0, up: 0, happy: 0, wait: 0, x: c.spots[0] })) : [];
   if (ch.tema === "madrid" || ch.tema === "legazpi") for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
-  Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cats.forEach(c => { c.x = c.home; c.dir = -1; c.ph = c.walk = 0; c.idle = 9; }); S.joined = false; S.cam = 0;
-  $("hudChap").textContent = ch.titulo; hud(); rebake(); store();
+  Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cam = 0;
+  $("hudChap").textContent = ch.titulo; hud(); store();
 }
-function hud() { $("hudCount").innerHTML = S.orbs.map(o => `<i class="${o.got ? "on" : ""}"></i>`).join(""); $("hudCount").setAttribute("aria-label", S.found + " de " + S.orbs.length + " recuerdos"); }
+function hud() { $("hudCount").innerHTML = S.orbs.map(o => `<i class="${o.got ? "on" : ""}"></i>`).join(""); $("hudCount").setAttribute("aria-label", S.found + " de " + S.orbs.length + " recuerdos"); $("hudHearts").textContent = "♥ " + S.hset.size; }
+/** Corazones por el camino: dibujan arcos que piden un salto. */
+function heartsFor(i, r) {
+  S.hearts = []; const px = S.puzzle.x; let n = 0; for (let x = 330; x < WORLD - 420; x += S.moto ? 430 : 330) { if (Math.abs(x + 80 - px) < 400) continue; const kind = n++ % 3, m = kind === 2 ? 4 : 5; for (let j = 0; j < m; j++) { const u = j / (m - 1), y = kind === 0 ? 96 + Math.sin(u * Math.PI) * 98 : kind === 1 ? 62 : 92 + u * 82, id = i + ":" + S.hearts.length; S.hearts.push({ id, x: x + j * (S.moto ? 46 : 34), y: GROUND - y, got: S.hset.has(id), pop: 0 }); } }
+}
 
 // ───────────── Pantallas ─────────────
 const show = id => $(id).classList.remove("hidden"), hide = id => $(id).classList.add("hidden");
@@ -65,7 +71,7 @@ function hint(t, ms = 4000) { const h = $("hint"); h.textContent = t; h.classLis
 async function playChat(ch) {
   const log = $("chatLog"), foot = $("chatOk").parentNode, c = $("chatPic").getContext("2d"); log.innerHTML = ""; foot.classList.remove("on");
   $("chatName").textContent = ch.nombre; $("chatApp").textContent = ch.app; $("chatNote").textContent = ch.nota;
-  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 132, 132); c.setTransform(2.5, 0, 0, 2.5, 66, 330); People.person(c, "ella", { x: -3, y: 0, dir: 1, ph: 0, walk: 0, t: 1, outfit: "madrid" });
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 132, 132); c.setTransform(2.5, 0, 0, 2.5, 66, 330); if (img.retrato) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(img.retrato, 760, 190, 400, 400, 0, 0, 132, 132); } else People.person(c, "ella", { x: -3, y: 0, dir: 1, ph: 0, walk: 0, t: 1, outfit: "madrid" });
   show("chat"); await fade(false); await wait(500);
   for (const [who, text] of ch.mensajes) {
     const m = document.createElement("div"); m.className = "msg typing " + who; m.innerHTML = "<i></i><i></i><i></i>"; log.append(m); await wait(1300);
@@ -73,12 +79,13 @@ async function playChat(ch) {
   }
   foot.classList.add("on"); $("chatOk").focus({ preventScroll: true }); await new Promise(r => $("chatOk").onclick = r); await fade(true); hide("chat");
 }
-async function startChapter(i) {
-  S.mode = "intro"; S.auto = 0; await fade(true); hide("title"); hide("final"); hide("hud"); if (CFG.capitulos[i].chat) await playChat(CFG.capitulos[i].chat); document.body.classList.add("cine");
+async function startChapter(i, from) {
+  const seen = S.fin || i < S.max && S.revisit; S.mode = "intro"; S.auto = 0; await fade(true); hide("map"); hide("title"); hide("final"); hide("hud"); if (CFG.capitulos[i].chat && !seen) await playChat(CFG.capitulos[i].chat); document.body.classList.add("cine");
   buildChapter(i); const ch = CFG.capitulos[i]; $("cNum").textContent = "Capítulo " + (i + 1); $("cTitle").textContent = ch.titulo; $("cSub").textContent = ch.subtitulo;
-  show("hud"); show("mute"); show("chapter"); S.auto = 190; await fade(false); await wait(2300);
+  if (from === "right") { S.p.x = WORLD + 30; S.p.dir = S.flip = -1; S.cam = Math.max(0, WORLD - S.W); }
+  show("hud"); show("mute"); show("mapBtn"); show("chapter"); S.auto = from === "right" ? WORLD - 330 : 190; await fade(false); await wait(seen ? 1100 : 2300);
   $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play";
-  hint(i ? "Encontrad los recuerdos de este lugar" : matchMedia("(pointer:coarse)").matches ? "Mantén pulsado para caminar. Toca para saltar" : "Flechas para caminar, espacio para saltar", 5000);
+  S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : i ? "Encontrad los recuerdos de este lugar" : matchMedia("(pointer:coarse)").matches ? "Mantén pulsado para caminar. Toca para saltar" : "Flechas para caminar, espacio para saltar", 5000);
 }
 function openCard(o) {
   S.mode = "card"; const m = o.m; $("cardDate").textContent = m.fecha || ""; $("cardTitle").textContent = m.titulo; $("cardText").textContent = m.texto;
@@ -91,14 +98,22 @@ function clock() {
   if (at(m) > n) m--; m = Math.max(0, m); const s = Math.max(0, Math.floor((n - at(m)) / 1000)), v = [[m / 12 | 0, "años"], [m % 12, "meses"], [s / 86400 | 0, "días"], [(s / 3600 | 0) % 24, "horas"], [(s / 60 | 0) % 60, "min"], [s % 60, "seg"]];
   $("clock").innerHTML = v.map(([x, l]) => `<div><b>${x}</b><span>${l}</span></div>`).join(""); $("days").textContent = Math.max(0, Math.floor((n - a) / 864e5)).toLocaleString("es") + " días juntos";
 }
-let clockT; function showFinal() { S.mode = "final"; S.auto = 0; hide("hud"); $("letter").textContent = CFG.cartaFinal; clock(); clearInterval(clockT); clockT = setInterval(clock, 1000); setTimeout(() => show("final"), 1600); Snd.chime(2); }
-$("btnAgain").onclick = () => { clearInterval(clockT); S.foundSet.clear(); startChapter(0); };
-$("btnStart").onclick = () => { Snd.start(); S.foundSet.clear(); startChapter(0); };
+let clockT; function showFinal() { S.mode = "final"; S.auto = 0; hide("hud"); S.fin = true; store(); $("hearts").textContent = "♥ " + S.hset.size + " corazones recogidos"; $("letter").textContent = CFG.cartaFinal; clock(); clearInterval(clockT); clockT = setInterval(clock, 1000); setTimeout(() => show("final"), 1600); Snd.chime(2); }
+$("btnFree").onclick = () => { clearInterval(clockT); hide("final"); show("hud"); S.p.x = WORLD - 480; S.v = 0; S.mode = "play"; S.keys = {}; openMap(); };
+/** Mapa: las zonas se abren al llegar a ellas en la historia. */
+function openMap() {
+  if (S.mode !== "play") return; S.mode = "map"; S.keys = {}; const z = $("zones"); z.innerHTML = "";
+  CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; b.textContent = ok ? c.titulo : "Por descubrir"; if (ok) b.style.backgroundImage = `linear-gradient(rgba(20,10,40,.15),rgba(20,10,40,.45)),url(pintura/${SC[c.tema].far || SC[c.tema].tile}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
+  $("mapT").textContent = S.fin ? "¿A dónde vamos?" : "Nuestro mapa"; show("map"); Snd.blip();
+}
+const closeMap = () => { hide("map"); S.mode = "play"; };
+$("mapBtn").onclick = openMap; $("mapClose").onclick = closeMap;
+$("btnStart").onclick = () => { Snd.start(); S.foundSet.clear(); S.hset.clear(); S.max = 0; S.fin = false; startChapter(0); };
 $("btnContinue").onclick = () => { Snd.start(); startChapter(clamp(save.chap, 0, LAST)); };
 $("mute").onclick = () => { Snd.start(); Snd.toggle(); $("mute").classList.toggle("off", !Snd.on); $("mute").setAttribute("aria-pressed", !Snd.on); };
 
 // ───────────── Controles ─────────────
-const jump = () => { if (S.mode === "play" && S.p.ground) { S.p.vy = -640; S.p.ground = false; Snd.blip(); } };
+const jump = () => { if (S.mode !== "play") return; if (S.p.ground) { S.p.vy = -690; S.p.ground = false; S.squash = -.5; S.buf = 0; Snd.blip(); } else S.buf = .14; };
 addEventListener("keydown", e => { if (S.mode !== "play") return; S.keys[e.key] = true; if (e.key === " " || e.key === "ArrowUp") { if (!e.repeat) jump(); e.preventDefault(); } });
 addEventListener("keyup", e => S.keys[e.key] = false); addEventListener("blur", () => { S.keys = {}; S.ptr = null; });
 cv.addEventListener("pointerdown", e => { Snd.start(); S.ptr = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; });
@@ -106,9 +121,9 @@ cv.addEventListener("pointermove", e => { if (S.ptr) { S.ptr.x = e.clientX; S.pt
 addEventListener("pointercancel", () => S.ptr = null);
 addEventListener("pointerup", () => {
   const q = S.ptr; S.ptr = null; if (!q || S.mode !== "play" || performance.now() - q.t > 240 || Math.hypot(q.x - q.x0, q.y - q.y0) > 14) return;
-  const x = q.x / S.scale + S.cam, y = q.y / S.scale, P = S.puzzle, z = PZ[tema()];
+  const x = q.x / S.scale + S.cam, y = q.y / S.scale - YO, P = S.puzzle, z = PZ[tema()];
   if (Math.abs(S.p.x - P.x) < 640 && P.tap(P.x + (x - P.x) / z, GROUND + (y - GROUND) / z)) return;
-  const c = S.home && S.cats.find(c => Math.hypot(c.x - x, c.y - 24 - y) < 32); if (c) { c.happy = 2.2; Snd.purr(); if (CFG.gatos) hint(CFG.gatos[c.kind], 1600); for (let i = 0; i < 5; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 20, y: c.y - 46, vx: (Math.random() - .5) * 20, vy: -34 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); return; }
+  const c = S.home && S.cats.find(c => c.up > .5 && Math.hypot(c.x - x, catY(c) - 34 - y) < 52); if (c) { c.happy = 2.2; Snd.purr(); if (CFG.gatos) hint(CFG.gatos[c.old], 1600); for (let i = 0; i < 5; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 20, y: catY(c) - 70, vx: (Math.random() - .5) * 20, vy: -34 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); return; }
   jump();
 });
 function burst(x, y, n, c = "#ffeeb8") { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 150; S.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: .7 + Math.random() * .7, c }); } }
@@ -116,29 +131,32 @@ function burst(x, y, n, c = "#ffeeb8") { for (let i = 0; i < n; i++) { const a =
 // ───────────── Simulación ─────────────
 function follow(a, tx, dt, ease) { const dx = tx - a.x, v = clamp(dx * ease, -SPEED * 1.5, SPEED * 1.5); a.x += v * dt; const sp = Math.abs(v); if (sp > 8) a.dir = Math.sign(v); a.walk = lerp(a.walk, clamp(sp / SPEED, 0, 1), Math.min(1, dt * 10)); a.ph += dt * 11.6 * sp / SPEED; return sp; }
 function update(dt) {
-  S.t += dt; if (S.mode === "title" || !S.puzzle) return; const p = S.p, g = S.g; const V = SPEED * (S.moto ? 2 : 1); let dir = 0;
+  S.t += dt; if (S.mode === "title" || !S.puzzle) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
   if (S.mode === "play") { if (S.keys.ArrowRight || S.keys.d) dir = 1; else if (S.keys.ArrowLeft || S.keys.a) dir = -1; else if (S.ptr && performance.now() - S.ptr.t > 130) { const dx = S.ptr.x / S.scale + S.cam - p.x; if (Math.abs(dx) > 26) dir = Math.sign(dx); } }
-  else if (S.auto && p.x < S.auto) dir = 1;
-  S.v = lerp(S.v || 0, dir * V, Math.min(1, dt * (S.moto ? 4 : 11))); S.dist += Math.abs(S.v) * dt; if (dir) p.dir = dir; p.x += S.v * dt; if (S.mode === "play") p.x = clamp(p.x, 70, WORLD - 60); p.walk = lerp(p.walk, Math.abs(S.v) / V, Math.min(1, dt * 12)); p.ph += dt * 11.6 * Math.abs(S.v) / SPEED;
-  if (!p.ground) { p.vy += 1720 * dt; p.y += p.vy * dt; if (p.y >= GROUND) { p.y = GROUND; p.ground = true; for (let i = 0; i < 6; i++) S.parts.push({ x: p.x, y: GROUND, vx: (Math.random() - .5) * 120, vy: -20 - Math.random() * 30, life: .4, c: "rgba(255,245,225,.7)" }); } }
+  else if (S.auto && Math.abs(p.x - S.auto) > 12) dir = Math.sign(S.auto - p.x);
+  S.hold = dir && dir === S.hd ? (S.hold || 0) + dt : 0; S.hd = dir; S.run = lerp(S.run, S.hold > .9 && S.mode === "play" ? 1 : 0, Math.min(1, dt * 2.4)); const V = SPEED * (S.moto ? 2.5 : 1 + S.run * .85);
+  S.v = lerp(S.v || 0, dir * V, Math.min(1, dt * (S.moto ? 4 : 11))); S.dist += Math.abs(S.v) * dt; if (dir) p.dir = dir; p.x += S.v * dt; if (S.mode === "play") p.x = clamp(p.x, 70, WORLD - 60); p.walk = lerp(p.walk, Math.abs(S.v) / V, Math.min(1, dt * 12)); p.ph += Math.abs(S.v) * dt * Pintura.cadence(S.run); S.flip = clamp(S.flip + p.dir * dt * 11, -1, 1);
+  if (!p.ground) { p.vy += 1720 * dt; p.y += p.vy * dt; if (p.y >= GROUND) { p.y = GROUND; p.ground = true; S.squash = .8; if (S.buf > 0) setTimeout(jump); for (let i = 0; i < 6; i++) S.parts.push({ x: p.x, y: GROUND, vx: (Math.random() - .5) * 120, vy: -20 - Math.random() * 30, life: .4, c: "rgba(255,245,225,.7)" }); } }
   follow(g, p.x - p.dir * 54, dt, 15); if (Math.abs(p.x - g.x) < 70) g.dir = p.dir; g.y = lerp(g.y, p.y, Math.min(1, dt * 11)); if (GROUND - g.y < .6) g.y = GROUND;
-  if (S.home) { if (!S.joined && p.x > 560) { S.joined = true; Snd.purr(); } // los gatos se unen al llegar a ellos
-    S.cats.forEach((c, i) => { const sp = S.joined ? follow(c, g.x - p.dir * c.off, dt, 3.2 - i * .5) : 0; c.ph += dt * 6 * sp / SPEED; c.idle = sp < 14 ? c.idle + dt : 0; c.happy = Math.max(0, c.happy - dt); }); }
-  S.cam = clamp(lerp(S.cam, p.x - S.W * (p.dir > 0 ? .4 : .6), Math.min(1, dt * 2.6)), 0, Math.max(0, WORLD - S.W));
+  if (S.home) { // los gatos juegan al escondite: al acercaros se agachan y asoman más adelante
+    S.cats.forEach(c => { c.happy = Math.max(0, c.happy - dt); const near = Math.abs(c.x - p.x) < 105, last = c.at >= c.spots.length - 1; if (near && !last && !c.hide && S.mode === "play") { c.hide = .9; Snd.purr(); c.happy = .9; for (let i = 0; i < 4; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 24, y: catY(c) - 70, vx: (Math.random() - .5) * 24, vy: -40 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); } if (c.hide) { c.hide -= dt; if (c.hide <= .35) c.up = lerp(c.up, 0, Math.min(1, dt * 14)); if (c.hide <= 0) { c.hide = 0; c.at++; c.x = c.spots[c.at]; c.up = 0; } } else c.up = lerp(c.up, 1, Math.min(1, dt * 7)); }); }
+  S.cam = clamp(lerp(S.cam, p.x + S.v * .35 - S.W * (S.lead = lerp(S.lead || .4, p.dir > 0 ? .38 : .62, Math.min(1, dt * 1.6))), Math.min(1, dt * 5)), 0, Math.max(0, WORLD - S.W));
   S.puzzle.update(dt, S.mode === "play" && Math.abs(p.x - S.puzzle.x) < 380);
   if (S.mode === "play" && !S.hinted && !S.puzzle.solved && Math.abs(p.x - S.puzzle.x) < 420) { S.hinted = true; hint(S.puzzle.hint, 7000); }
   for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got || o.locked && !S.puzzle.solved) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36) && Math.abs(o.y - (p.y - 88)) < 44) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); openCard(o); } }
+  for (const h of S.hearts) { if (h.got) { h.pop = Math.min(1, h.pop + dt * 3); continue; } if ((S.mode === "play" || S.mode === "intro") && Math.abs(h.x - p.x) < (S.moto ? 62 : 44) && h.y > p.y - 176 && h.y < p.y - 4) { h.got = true; S.hset.add(h.id); S.streak = S.t - (S.last || 0) < 1.1 ? S.streak + 1 : 0; S.last = S.t; Snd.pick(S.streak); burst(h.x, h.y, 5, "#ffc9bd"); hud(); } }
   for (const s of S.sprites) { const d = s.x - p.x; s.ph += dt; if (Math.abs(d) < 95 && s.y >= GROUND && S.mode === "play") { s.vy = -210 - Math.random() * 90; s.vx = (Math.sign(d) || 1) * (110 + Math.random() * 90); s.dir = Math.sign(s.vx); } if (s.y < GROUND || s.vy < 0) { s.vy += 190 * dt; s.y = Math.min(GROUND, s.y + s.vy * dt); s.x = clamp(s.x + s.vx * dt, 40, WORLD - 40); if (s.y >= GROUND) s.vy = s.vx = 0; } }
   S.gate.a = lerp(S.gate.a, S.gate.open ? 1 : 0, Math.min(1, dt * 2));
   const gx = S.gate.x - (S.chap === LAST ? 24 : 14);
-  if (S.mode === "play" && p.x > gx) { if (!S.gate.open) { p.x = gx; S.v = 0; if (dir > 0) hint(S.puzzle.solved ? "Aún queda algún recuerdo por el camino" : "Antes hay que resolver el acertijo del camino", 2500); } else if (S.chap === LAST) showFinal(); else { S.mode = "exit"; S.auto = WORLD + 60; startChapter(S.chap + 1); } }
+  if (S.mode === "play" && p.x > gx) { if (!S.gate.open) { p.x = gx; S.v = 0; if (dir > 0) hint(S.puzzle.solved ? "Aún queda algún recuerdo por el camino" : "Antes hay que resolver el acertijo del camino", 2500); } else if (S.chap === LAST) { if (!S.fin) showFinal(); else p.x = gx; } else { S.mode = "exit"; S.auto = WORLD + 60; startChapter(S.chap + 1); } }
+  if (S.mode === "play" && S.fin && S.chap && p.x < 74 && dir < 0) { S.mode = "exit"; S.auto = -80; startChapter(S.chap - 1, "right"); }
   S.parts = S.parts.filter(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.heart ? 0 : 130) * dt; q.vx *= 1 - dt * 1.6; return (q.life -= dt) > 0; });
 }
 
 // ───────────── Dibujo ─────────────
 function motes(id) { // luciérnagas, polen, vapor
-  const kind = { madrid: ["#fff6da", 14, .35], moto: ["#ffce8a", 12, .35], granada: ["#fff2cc", 20, .5], legazpi: ["#ffe6b8", 16, .4], casa: ["#ffe2ac", 14, .3], estrellas: ["#ffe9a8", 26, .8] }[id], r = mk(3);
-  for (let i = 0; i < kind[1]; i++) { const d = .4 + r() * .8, x = ((r() * 2000 - S.cam * d + Math.sin(S.t * .5 + i) * 34) % 2000 + 2000) % 2000 - 60, y = 110 + r() * 260 + Math.cos(S.t * .7 + i * 2) * 20, a = kind[2] * (.25 + .75 * Math.max(0, Math.sin(S.t * 1.5 + i * 2.1))); if (x > S.W + 20) { continue; } glow(ctx, x, y, 11 * d, kind[0], a); ctx.fillStyle = `rgba(255,255,238,${a})`; ctx.beginPath(); ctx.arc(x, y, 1.3 * d, 0, 7); ctx.fill(); }
+  const kind = { madrid: ["#fff6da", 14, .35], moto: ["#ffce8a", 12, .35], granada: ["#fff2cc", 20, .5], legazpi: ["#ffe6b8", 16, .4], casa: ["#ffe2ac", 14, .3], estrellas: ["#ffe9a8", 24, .55] }[id], r = mk(3);
+  for (let i = 0; i < kind[1]; i++) { const d = .4 + r() * .8, x = ((r() * 2000 - S.cam * d + Math.sin(S.t * .5 + i) * 34) % 2000 + 2000) % 2000 - 60, y = 150 + r() * 320 + Math.cos(S.t * .7 + i * 2) * 20, a = kind[2] * (.25 + .75 * Math.max(0, Math.sin(S.t * 1.5 + i * 2.1))); if (x > S.W + 20) { continue; } glow(ctx, x, y, 11 * d, kind[0], a); ctx.fillStyle = `rgba(255,255,238,${a})`; ctx.beginPath(); ctx.arc(x, y, 1.3 * d, 0, 7); ctx.fill(); }
 }
 function orb(o) {
   if (o.got || o.locked && !S.puzzle.solved) return; const y = o.y + Math.sin(o.ph) * 6, x = o.x, p = 1 + Math.sin(o.ph * 1.7) * .06; ctx.save(); ctx.globalAlpha = o.a; glow(ctx, x, y, 74 * p, "#ffdf94", .75);
@@ -155,7 +173,7 @@ function gate() {
   const x = S.gate.x, a = S.gate.a, { rect, fill, vgrad } = Art;
   if (S.chap === LAST) { // el sofá de casa
     const l = x - 176; rect(ctx, "#4d3a3c", l, GROUND - 168, 4, 168, 1); rect(ctx, "#4d3a3c", l - 16, GROUND - 4, 36, 5, 2); if (a > .02) glow(ctx, l + 2, GROUND - 170, 170, "#ffc873", .65 * a); fill(ctx, vgrad(ctx, GROUND - 200, GROUND - 158, Art.mix("#cdb59a", "#fff0c4", a), Art.mix("#b89a80", "#ffc873", a)), c => { c.moveTo(l - 14, GROUND - 200); c.lineTo(l + 18, GROUND - 200); c.lineTo(l + 28, GROUND - 158); c.lineTo(l - 24, GROUND - 158); });
-    Art.sofa(ctx, x - 138, GROUND + 2); return;
+    S.cats.forEach(c => { if (c.at === 2 && Pintura.figuras) Pintura.cat(ctx, c.kind, S.gate.x + (c.kind === "rubio" ? -92 : -34), GROUND - 80, c.up, S.t, c.happy); }); Art.sofa(ctx, x - 138, GROUND + 2); return;
   }
   if (a > .01) glow(ctx, x + 10, GROUND - 78, 190, "#ffe3a0", .7 * a); const st = vgrad(ctx, GROUND - 170, GROUND, "#c9a27a", "#7a5a58");
   if (a > .01) fill(ctx, vgrad(ctx, GROUND - 150, GROUND, `rgba(255,252,232,${a})`, `rgba(255,214,140,${a * .8})`), c => { c.moveTo(x - 34, GROUND); c.lineTo(x - 34, GROUND - 106); c.arc(x + 10, GROUND - 106, 44, Math.PI, 0); c.lineTo(x + 54, GROUND); });
@@ -164,37 +182,38 @@ function gate() {
 }
 /** Dibuja al reparto en su propio lienzo para bañarlo con la luz de la escena. */
 function cast(draw) {
-  const k = S.k, [col, a] = Art.scene.tint; actx.setTransform(1, 0, 0, 1, 0, 0); actx.globalCompositeOperation = "source-over"; actx.clearRect(0, 0, acv.width, acv.height); actx.setTransform(k, 0, 0, k, -S.cam * k, 0); draw(actx);
-  actx.setTransform(k, 0, 0, k, 0, 0); actx.globalCompositeOperation = "source-atop"; actx.fillStyle = Art.vgrad(actx, 60, GROUND + 6, Art.rgba(col, a * .5), Art.rgba(col, a * 1.7)); actx.fillRect(0, 0, S.W, H); ctx.drawImage(acv, S.cam, 0, S.W, H);
+  const k = S.k, [col, a] = SC[tema()].tint; actx.setTransform(1, 0, 0, 1, 0, 0); actx.globalCompositeOperation = "source-over"; actx.clearRect(0, 0, acv.width, acv.height); actx.setTransform(k, 0, 0, k, -S.cam * k, YO * k); draw(actx);
+  actx.setTransform(k, 0, 0, k, 0, 0); actx.globalCompositeOperation = "source-atop"; actx.fillStyle = Art.vgrad(actx, 280, GROUND + YO + 6, Art.rgba(col, a * .6), Art.rgba(col, a * 1.5)); actx.fillRect(0, 0, S.W, H); ctx.drawImage(acv, S.cam, -YO, S.W, H);
 }
-const shadow = (x, y, w) => { const f = 1 - clamp((GROUND - y) / 180, 0, .7); ctx.fillStyle = `rgba(24,14,40,${.26 * f})`; ctx.beginPath(); ctx.ellipse(x, GROUND + 5, w * f, 5 * f, 0, 0, 7); ctx.fill(); };
+const catY = c => c.at === 2 ? GROUND - 100 : GROUND - 46;
+function crate(x) { const { rect, vgrad } = Art; rect(ctx, "#8a5a38", x - 42, GROUND - 48, 84, 50, 1); rect(ctx, vgrad(ctx, GROUND - 46, GROUND, "#cf9c63", "#a9743f"), x - 41, GROUND - 46, 82, 47, 1); rect(ctx, "rgba(255,236,200,.45)", x - 7, GROUND - 46, 14, 47); Art.line(ctx, "rgba(74,42,24,.75)", 1.4, c => c.rect(x - 42, GROUND - 48, 84, 50)); Art.fill(ctx, "#ddb078", c => { c.moveTo(x - 42, GROUND - 48); c.lineTo(x - 58, GROUND - 33); c.lineTo(x - 40, GROUND - 30); c.lineTo(x - 30, GROUND - 48); }); Art.fill(ctx, "#ddb078", c => { c.moveTo(x + 42, GROUND - 48); c.lineTo(x + 58, GROUND - 33); c.lineTo(x + 40, GROUND - 30); c.lineTo(x + 30, GROUND - 48); }); }
+const heartPath = (c, x, y, s) => { c.beginPath(); c.moveTo(x, y + 7 * s); c.bezierCurveTo(x - 13 * s, y - 2 * s, x - 7 * s, y - 11 * s, x, y - 4 * s); c.bezierCurveTo(x + 7 * s, y - 11 * s, x + 13 * s, y - 2 * s, x, y + 7 * s); };
+function hearts() { for (const h of S.hearts) { if (h.x < S.cam - 20 || h.x > S.cam + S.W + 20 || h.pop >= 1) continue; const y = h.y + Math.sin(S.t * 3 + h.x * .02) * 3 - h.pop * 34, s = (1 + Math.sin(S.t * 5 + h.x * .03) * .07) * (1 - h.pop * .5); ctx.globalAlpha = 1 - h.pop; ctx.fillStyle = "rgba(60,12,30,.45)"; heartPath(ctx, h.x, y + 1.5, s * 1.16); ctx.fill(); ctx.fillStyle = "#ff7a6e"; heartPath(ctx, h.x, y, s); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.ellipse(h.x - 3.4 * s, y - 3.4 * s, 2 * s, 1.4 * s, -.6, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
+const shadow = (x, y, w, d = 3) => { const f = 1 - clamp((GROUND - y) / 180, 0, .7); ctx.fillStyle = `rgba(24,14,40,${.26 * f})`; ctx.beginPath(); ctx.ellipse(x, GROUND + d, w * f, 5 * f, 0, 0, 7); ctx.fill(); };
 function render() {
-  ctx.setTransform(S.k, 0, 0, S.k, 0, 0); if (!Art.sky) return; if (S.mode === "title" || !S.puzzle) return title();
-  const id = tema(), p = S.p, g = S.g, z = PZ[id], P = S.puzzle; if (Art.id !== id) return; Art.back(ctx, S.cam, S.W, S.t); Art.blit(ctx, Art.ground, S.cam, S.W); motes(id);
-  ctx.save(); ctx.translate(-S.cam, 0);
-  gate(); if (Math.abs(P.x - S.cam - S.W / 2) < S.W / 2 + 420) { ctx.save(); ctx.translate(P.x, GROUND); ctx.scale(z, z); ctx.translate(-P.x, -GROUND); P.draw(ctx, S.t); ctx.restore(); }
-  S.sprites.forEach(s => { shadow(s.x, s.y, 10); pigeon(s); }); if (S.home) S.cats.forEach(c => shadow(c.x, c.y, 24)); if (S.moto) shadow(p.x, p.y, 66); else { shadow(g.x, g.y, 26); shadow(p.x, p.y, 28); }
+  ctx.setTransform(S.k, 0, 0, S.k, 0, 0); if (S.mode === "title" || !S.puzzle) return title();
+  const id = tema(), p = S.p, g = S.g, z = PZ[id], P = S.puzzle; Pintura.back(ctx, id, S.cam, S.W, S.t); motes(id);
+  ctx.save(); ctx.translate(-S.cam, YO); const real = Pintura.figuras;
+  ctx.save(); ctx.translate(S.gate.x, GROUND); ctx.scale(1.28, 1.28); ctx.translate(-S.gate.x, -GROUND); gate(); ctx.restore(); if (Math.abs(P.x - S.cam - S.W / 2) < S.W / 2 + 420) { ctx.save(); ctx.translate(P.x, GROUND); ctx.scale(z, z); ctx.translate(-P.x, -GROUND); P.draw(ctx, S.t); ctx.restore(); }
+  S.sprites.forEach(s => { shadow(s.x, s.y, 10); pigeon(s); }); if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
   const dx = p.x - g.x, hold = p.dir === g.dir && dx * p.dir > 34 && dx * p.dir < 80, hand = hold ? { x: (p.x + g.x) / 2 + p.dir * 3, y: (p.y + g.y) / 2 - 47 + Math.sin(p.ph * 2) * 1.4 * p.walk } : null, base = { outfit: id, t: S.t };
-  if (S.moto) { const q = p.x + p.dir * 42, y = p.y - 58, f = ctx.createLinearGradient(q, 0, q + p.dir * 230, 0); f.addColorStop(0, "rgba(255,240,190,.5)"); f.addColorStop(1, "rgba(255,240,190,0)"); ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(q, y - 4); ctx.lineTo(q + p.dir * 230, y - 22); ctx.lineTo(q + p.dir * 230, GROUND + 14); ctx.lineTo(q, y + 5); ctx.fill(); }
-  cast(c => { if (S.moto) return People.moto(c, { ...base, x: p.x, y: p.y + 4, dir: p.dir, walk: p.walk, dist: S.dist, air: !p.ground }); if (S.home) S.cats.forEach(k => People.cat(c, k.kind, { ...k, t: S.t, sit: k.idle > .7, happy: k.happy > 0 })); People.person(c, "ella", { ...base, x: g.x, y: g.y, dir: g.dir, ph: g.ph, walk: g.walk, air: GROUND - g.y > 6, hand, hold: "near" }); People.person(c, "el", { ...base, x: p.x, y: p.y, dir: p.dir, ph: p.ph, walk: p.walk, air: !p.ground, hand, hold: "far" }); });
+  if (S.moto) { const q = p.x + p.dir * 48, y = p.y - 52, f = ctx.createLinearGradient(q, 0, q + p.dir * 230, 0); f.addColorStop(0, "rgba(255,240,190,.5)"); f.addColorStop(1, "rgba(255,240,190,0)"); ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(q, y - 4); ctx.lineTo(q + p.dir * 230, y - 22); ctx.lineTo(q + p.dir * 230, GROUND + 34); ctx.lineTo(q, y + 7); ctx.fill(); }
+  hearts(); if (S.home) S.cats.forEach(c => { if (c.at < 2) { if (real) Pintura.cat(ctx, c.kind, c.x, catY(c), c.up, S.t, c.happy); else People.cat(ctx, c.old, { x: c.x, y: catY(c) + 40 * (1 - c.up), dir: -1, sit: true, t: S.t }); } }), S.cats.forEach(c => c.spots.slice(0, 2).forEach(crate));
+  const walk = Math.min(1, p.walk);
+  if (real) cast(c => S.moto ? Pintura.moto(c, { x: p.x, y: p.y + 26, flip: S.flip || .01, dist: S.dist * p.dir, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Pintura.couple(c, { x: p.x, y: p.y + 2, flip: S.flip || .01, ph: p.ph, walk, run: S.run, air: !p.ground, squash: S.squash, t: S.t }));
+  else cast(c => { if (S.moto) return People.moto(c, { ...base, x: p.x, y: p.y + 4, dir: p.dir, walk: p.walk, dist: S.dist, air: !p.ground }); People.person(c, "ella", { ...base, x: g.x, y: g.y, dir: g.dir, ph: g.ph, walk: g.walk, air: GROUND - g.y > 6, hand, hold: "near" }); People.person(c, "el", { ...base, x: p.x, y: p.y, dir: p.dir, ph: p.ph, walk: p.walk, air: !p.ground, hand, hold: "far" }); });
   S.orbs.forEach(orb);
   for (const q of S.parts) { ctx.globalAlpha = clamp(q.life * 1.6, 0, 1); ctx.fillStyle = q.c; ctx.beginPath(); if (q.heart) { const { x, y } = q; ctx.moveTo(x, y + 5); ctx.bezierCurveTo(x - 9, y - 1, x - 5, y - 8, x, y - 3); ctx.bezierCurveTo(x + 5, y - 8, x + 9, y - 1, x, y + 5); } else ctx.arc(q.x, q.y, 1.9, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; ctx.restore();
-  Art.front(ctx, S.cam, S.W); vignette();
-}
-function vignette() { const v = ctx.createRadialGradient(S.W / 2, H * .5, H * .5, S.W / 2, H * .5, Math.max(S.W, H) * .72); v.addColorStop(0, "rgba(16,8,32,0)"); v.addColorStop(1, "rgba(16,8,32,.42)"); ctx.fillStyle = v; ctx.fillRect(0, 0, S.W, H); }
-function title() {
-  if (Art.id !== "estrellas") return; const wideS = S.W > 700, x = wideS ? S.W * .73 : S.W * .5, s = 1.75, y = GROUND + 42; S.cam = 0; Art.back(ctx, 0, S.W, S.t); Art.blit(ctx, Art.ground, 0, S.W); motes("estrellas"); S.cam = 0;
-  ctx.fillStyle = "rgba(14,8,34,.34)"; ctx.beginPath(); ctx.ellipse(x, y + 5, 150, 9, 0, 0, 7); ctx.fill(); const h = { x: x, y: y - 88 }, b = { outfit: "estrellas", t: S.t, ph: 0, walk: 0, y, s };
-  cast(c => { People.person(c, "ella", { ...b, x: x + 38, dir: -1, hand: h, hold: "near" }); People.person(c, "el", { ...b, x: x - 38, dir: 1, hand: h, hold: "near" }); People.cat(c, "naranja", { x: x - 128, y: y + 5, dir: 1, sit: true, t: S.t, s: 1.6 }); People.cat(c, "negro", { x: x + 124, y: y + 5, dir: -1, sit: true, t: S.t, s: 1.6 }); });
   vignette();
 }
+function vignette() { const v = ctx.createRadialGradient(S.W / 2, H * .5, H * .5, S.W / 2, H * .5, Math.max(S.W, H) * .72); v.addColorStop(0, "rgba(16,8,32,0)"); v.addColorStop(1, "rgba(16,8,32,.3)"); ctx.fillStyle = v; ctx.fillRect(0, 0, S.W, H); }
+function title() { S.cam = 0; Pintura.cover(ctx, img.retrato || img.madrid, S.W, S.t); motes("estrellas"); vignette(); }
 
 // ───────────── Arranque ─────────────
 $("tTitle").textContent = CFG.titulo; $("tSub").textContent = CFG.subtitulo; if (save.found.length || save.chap) show("btnContinue");
 const q = new URLSearchParams(location.search);
-if (q.has("cap")) { const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "play"; buildChapter(n); show("hud"); show("mute"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }
-rebake(); if (document.fonts) Promise.all([document.fonts.load('14px "Young Serif"'), document.fonts.load("800 10px Nunito")]).then(() => { baked = ""; rebake(); }).catch(() => {});
-window.__nv = S; let last = performance.now(), failed = "";
-(function loop(now) { const dt = clamp((now - last) / 1000, 0, .05); last = now; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last);
+if (q.has("cap")) { const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }
+window.__nv = S; Pintura.ready.then(start); function start() { let last = performance.now(), failed = "";
+(function loop(now) { const dt = clamp((now - last) / 1000, 0, .05); last = now; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

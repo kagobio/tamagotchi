@@ -1,7 +1,7 @@
 // Un acertijo por capítulo. Cada uno: { x, solved, hint, tap(wx,wy), update(dt,near), draw(ctx,t) }
 (() => {
 "use strict";
-const GROUND = 360, PX = 2300;
+const GROUND = 360;
 const rnd = (n) => Math.floor(Math.random() * n);
 const hit = (a, b, x, y, r) => Math.hypot(a - x, b - y) < r;
 
@@ -16,7 +16,7 @@ function glyph(c, k, x, y, s, col) {
 }
 
 const Puzzles = {
-  make(tema, env) {
+  make(tema, env, PX = 2300) {
     const P = { x: PX, solved: false, idle: 0, hint: "", near: false, t: 0 };
     const fin = () => { if (!P.solved) { P.solved = true; env.solve(); } };
 
@@ -25,7 +25,7 @@ const Puzzles = {
       const bells = [-100, 0, 100].map((d, i) => ({ x: PX + d, y: GROUND - 82, lit: 0, col: ["#ff9a6a", "#ffd86a", "#8fd8ff"][i] }));
       let seq = [rnd(3), rnd(3), rnd(3), rnd(3)], phase = "wait", step = 0, timer = 0, idx = 0, shake = 0;
       const play = () => { phase = "show"; step = 0; timer = .6; idx = 0; };
-      P.dbg = () => phase;
+      P.dbg = () => phase; P.seq = () => seq;
       const ring = i => { bells[i].lit = 1; env.chime(i * 2); };
       P.tap = (x, y) => {
         if (P.solved) return false;
