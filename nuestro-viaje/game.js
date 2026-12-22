@@ -44,12 +44,17 @@ const S = {
 const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, max: S.max, fin: S.fin, tacos: S.tacos, found: [...S.foundSet], hearts: [...S.hset] })); } catch (e) {} };
 const tema = () => S.mode === "title" ? "estrellas" : CFG.capitulos[S.chap].tema;
 
+/** Un visor puede enmarcar el juego (caja) o ponerle su barra encima sin avisar de los márgenes (bajo). */
+function encaje() {
+  const r = document.documentElement, movil = matchMedia("(pointer:coarse)").matches && innerWidth > innerHeight, corto = Math.min(screen.width, screen.height), marco = self !== top; r.classList.remove("caja"); r.removeAttribute("style"); if (!movil || !marco) return;
+  if (corto - innerHeight > 30) return r.classList.add("caja"); if (parseFloat(getComputedStyle(document.body).paddingTop) < 30) { r.style.setProperty("--st", "74px"); r.style.setProperty("--sl", "47px"); r.style.setProperty("--sr", "47px"); }
+}
 function resize() {
-  const w = innerWidth, h = innerHeight; S.scale = h / H; S.W = w / S.scale; nitidez(); Escena.talla(S.scale, S.W);
+  encaje(); const w = S.pw = st.clientWidth || innerWidth, h = S.ph = st.clientHeight || innerHeight; S.scale = h / H; S.W = w / S.scale; nitidez(); Escena.talla(S.scale, S.W);
 }
 /** Resolución de los lienzos: baja sola si el móvil no llega a tiempo. */
 function nitidez() {
-  S.q = Math.min(S.q || 2, devicePixelRatio || 1, 2); S.k = S.scale * S.q; for (const c of [cv, cv2]) { c.width = Math.round(innerWidth * S.q); c.height = Math.round(innerHeight * S.q); }
+  S.q = Math.min(S.q || 2, devicePixelRatio || 1, 2); S.k = S.scale * S.q; for (const c of [cv, cv2]) { c.width = Math.round(S.pw * S.q); c.height = Math.round(S.ph * S.q); }
 }
 addEventListener("resize", resize); resize();
 
