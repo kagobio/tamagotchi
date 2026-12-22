@@ -135,10 +135,11 @@ function moto(c, p) {
 }
 
 async function init() {
-  if (!window.MODELO3D) return false; const F = ["el-cara", "el-ropa", "el-pelo", "ella-cara", "ella-ropa", "ella-pelo"], ims = await Promise.all([...F.map(f => image(`personajes/${f}.webp`)), image("telas/el-tela.webp"), image("telas/ella-tela.webp")]); if (ims.some(i => !i)) return false;
+  const X = window.TEX3D; if (!window.MODELO3D || !X) return false; const F = ["el-cara", "el-ropa", "el-pelo", "ella-cara", "ella-ropa", "ella-pelo"], ims = await Promise.all([...F.map(f => image(X[f])), image(X["el-tela"]), image(X["ella-tela"])]); if (ims.some(i => !i)) return false;
   R = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" }); R.setPixelRatio(1); R.setClearColor(0, 0); R.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); ready = false; }); R.domElement.addEventListener("webglcontextrestored", () => { ready = true; });
   scene = new Scene(); cam = new PerspectiveCamera(FOV, 1, 1, 3000); scene.add(new HemisphereLight(0xfff6ec, 0x9a8a86, 2.5)); const key = new DirectionalLight(0xffeacb, 2.1); key.position.set(150, 240, 260); scene.add(key); const rim = new DirectionalLight(0xffd2a0, 1.5); rim.position.set(-220, 180, -200); scene.add(rim);
   const T = {}; F.forEach((f, i) => T[f] = tex(ims[i])); T["el-tela"] = tex(ims[6], false); T["ella-tela"] = tex(ims[7], false); const buf = bytes(), H = window.MODELO3D.h.ch; him = person("him", H.him, buf, T); her = person("her", H.her, buf, T); window.MODELO3D.b = ""; bike = buildBike();
   helmet(him, 0xb01c18, 0xf3e7d3, [13, 15.6, 15.4, 0, 168, 2.8]); helmet(her, 0xf3e7d3, 0xb01c18, [12.2, 13.9, 14.6, 0, 160.5, -3.2]); bike.g.visible = false; R.compile(scene, cam); ready = true; return true;
 }
-window.Figuras = { ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple, moto, get ok() { return ready; }, get nitidez() { return fino; } };
+const safe = f => (c, p) => { try { f(c, p); } catch (e) { ready = false; console.warn("Figuras 3D desactivadas:", e.message); } };
+window.Figuras = { ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple: safe(couple), moto: safe(moto), get ok() { return ready; }, get nitidez() { return fino; } };

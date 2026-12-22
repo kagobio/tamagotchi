@@ -1,5 +1,5 @@
 const CACHE = "nuestro-viaje-v9";
-const ASSETS = ["./", "index.html", "style.css", "config.js", "art.js", "people.js", "pintura.js", "figuras3d.js", "telas/el-tela.webp", "telas/ella-tela.webp", "puzzles.js", "game.js", "manifest.webmanifest",
+const ASSETS = ["./", "index.html", "style.css", "config.js", "art.js", "people.js", "pintura.js", "figuras3d.js", "puzzles.js", "game.js", "manifest.webmanifest",
   "fonts/young-serif.woff2", "fonts/nunito.woff2", "pintura/madrid.webp", "pintura/noche.webp", "pintura/granada-lejos.webp", "pintura/granada-cerca.webp", "pintura/barrio.webp", "pintura/casa.webp", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
