@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nuestro Viaje</title>
-<meta name="claude:search" content="Juego de aventura y acertijos en 2D, con escenarios pintados al estilo de una película de animación. Una pareja recorre cinco escenas de su historia: las calles de Madrid, un paseo en moto al anochecer, Granada con la Alhambra, el barrio de Legazpi con Matadero y su casa, donde esperan dos gatos, uno naranja y otro negro. En cada una se resuelve un acertijo y se recogen recuerdos.">
+<meta name="claude:search" content="Juego de aventura en 3D por calles recreadas de Madrid y Granada, con siete minijuegos. Una pareja recorre cinco escenas de su historia: las calles de Madrid, un paseo en moto al anochecer, Granada con la Alhambra, el barrio de Legazpi con Matadero y su casa, donde esperan dos gatos, uno naranja y otro negro. En cada una hay juegos y se recogen recuerdos.">
 <meta name="theme-color" content="#0b1030">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -50,6 +50,8 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
 
 <div id="takos" class="screen dim hidden"><div class="card" role="dialog" aria-labelledby="tkT"><h3 id="tkT"></h3><p id="tkP"></p><div class="row"><button id="tkGo" class="btn"></button><button id="tkEnd" class="btn line hidden">Seguir el viaje</button></div></div></div>
 
+<div id="reto" class="screen dim hidden"><div class="card" role="dialog" aria-labelledby="rtT"><div id="rtS" aria-hidden="true"></div><h3 id="rtT"></h3><p id="rtP"></p><div class="row"><button id="rtGo" class="btn"></button><button id="rtEnd" class="btn line hidden">Seguir el viaje</button></div></div></div>
+
 <div id="map" class="screen dim hidden"><div class="card wide" role="dialog" aria-labelledby="mapT"><h3 id="mapT">¿A dónde vamos?</h3><div id="zones"></div><button id="mapClose" class="btn">Seguir aquí</button></div></div>
 
 <div id="final" class="screen dim hidden"><div class="card wide" role="dialog" aria-labelledby="days">
@@ -67,7 +69,7 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
 <script src="personajes/modelo3d.js"></script>
 <script src="personajes/texturas.js"></script>
 <script src="figuras3d.js"></script>
-<script src="puzzles.js"></script>
+<script src="retos.js"></script>
 <script src="lugares.js"></script>
 <script src="takos.js"></script>
 <script src="game.js"></script>

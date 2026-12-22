@@ -1,6 +1,7 @@
 /* Personajes 3D con esqueleto y movimiento capturado. Se dibujan en un lienzo WebGL
    transparente y de ahí pasan al juego, detrás o delante de lo que toque.
    Compilar:  npx esbuild fuente/figuras3d.js --bundle --minify --format=iife --outfile=figuras3d.js */
+import "./calle3d.js";
 import { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Group, Bone, Skeleton, SkinnedMesh, Mesh, BufferGeometry, BufferAttribute, MeshStandardMaterial, MeshPhysicalMaterial, Texture, SRGBColorSpace, Vector3, Quaternion, Matrix4, Color, DoubleSide, TorusGeometry, CylinderGeometry, SphereGeometry, BoxGeometry, TubeGeometry, CatmullRomCurve3, LatheGeometry, Vector2, ExtrudeGeometry, Shape } from "three";
 
 const CM = 1.26, TAU = Math.PI * 2; // unidades del juego por centímetro
@@ -126,8 +127,8 @@ let by = 1.3, spinA = 0, cielo, sol;
 function luz(col, f) { if (!cielo) return; const t = new Color(col); t.multiplyScalar(1 / Math.max(t.r, t.g, t.b, .01)); cielo.color.set(0xfff6ec).lerp(t, f * 1.5); sol.color.set(0xffeacb).lerp(t, f); cielo.intensity = 2.5 * (1 - f * .75); sol.intensity = 2.1 * (1 - f * .8); }
 /** p: x, y, dir, dist, walk, t, lift */
 function moto(c, p) {
-  const dt = tick(p.t); lastX = null; bike.g.visible = true; by = lerp(by, p.dir * 1.3, Math.min(1, dt * 7)); air = lerp(air, p.lift || 0, Math.min(1, dt * 9)); spinA += dt * p.walk * 12; const jig = Math.sin(p.dist * .09) * .7 * p.walk;
-  const G = bike.g; G.rotation.set(0, by, 0); G.position.set(0, jig, 0); if (air > .01) G.rotateX(-air * .1); G.updateMatrixWorld(true); bike.wheels.forEach(w => w.rotation.x = Math.abs(p.dist) / CM / 31); const L = (x, y, z) => G.localToWorld(v(x, y, z)), fw = v(0, 0, 1).applyQuaternion(G.quaternion), rt = v(1, 0, 0).applyQuaternion(G.quaternion);
+  const dt = tick(p.t); lastX = null; bike.g.visible = true; by = p.yaw === undefined ? lerp(by, p.dir * 1.3, Math.min(1, dt * 7)) : p.yaw; air = lerp(air, p.lift || 0, Math.min(1, dt * 9)); spinA += dt * p.walk * 12; const jig = Math.sin(p.dist * .09) * .7 * p.walk;
+  const G = bike.g; G.rotation.set(0, by, 0); G.position.set(0, jig, 0); if (p.lean) G.rotateZ(p.lean); if (air > .01) G.rotateX(-air * .1); G.updateMatrixWorld(true); bike.wheels.forEach(w => w.rotation.x = Math.abs(p.dist) / CM / 31); const L = (x, y, z) => G.localToWorld(v(x, y, z)), fw = v(0, 0, 1).applyQuaternion(G.quaternion), rt = v(1, 0, 0).applyQuaternion(G.quaternion);
   for (const P of [him, her]) {
     const me = P === him; for (const k in P.w) P.w[k] = k === "sit" ? 1 : 0; P.t += dt; pose(P); P.o.rotation.copy(G.rotation); P.o.position.set(0, 0, 0); P.o.updateMatrixWorld(true);
     const hip = at(P.b.Pelvis), s = L(0, me ? 93 : 95, me ? -13 : -42); P.o.position.add(s.sub(hip)); P.o.updateMatrixWorld(true); const lean = me ? .2 : .13; axis(P.b.Spine, rt, lean + p.walk * .05); axis(P.b.Neck, rt, -lean * .8);
@@ -135,7 +136,7 @@ function moto(c, p) {
     P.helmet.visible = true; P.hair.forEach(h => h.visible = !me);
   }
   for (const [S, x] of [["L", 1], ["R", -1]]) { arm(him, S, L(x * 31, 108, 23), v(0, -.6, 0).addScaledVector(rt, x).addScaledVector(fw, -.3), 1); const w = at(him.b.Spine).addScaledVector(fw, 15).addScaledVector(rt, x * 5); w.y += 7; arm(her, S, w, v(0, -.5, 0).addScaledVector(rt, x), 1); }
-  look(her, -Math.sign(p.dir) * .5, 0, clamp(Math.sin(p.t * .5) * 3 - 1.6, 0, 1));
+  if (p.yaw === undefined) look(her, -Math.sign(p.dir) * .5, 0, clamp(Math.sin(p.t * .5) * 3 - 1.6, 0, 1));
   blit(c, p.x, p.y, 380, 300, 18);
 }
 

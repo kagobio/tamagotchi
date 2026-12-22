@@ -1,12 +1,12 @@
 # Nuestro Viaje
 
-Juego PWA sobre una historia de pareja: cinco capítulos (Madrid, en moto, Granada, Legazpi y casa) con un acertijo en cada uno (campanas, constelación, faroles, combinación y parejas). Sin dependencias: ilustración vectorial en canvas, música generada con WebAudio y funciona sin conexión.
+Juego PWA sobre una historia de pareja: cinco capítulos (Madrid, en moto, Granada, Legazpi y casa) por calles en 3D, con siete minijuegos. Sin servidor: gráficos con canvas y WebGL, música generada con WebAudio y funciona sin conexión.
 
 ## Personalizar
 `config.js` lleva textos de ejemplo. Para los de verdad crea `historia.js` (git lo ignora, así no se publica) con `window.HISTORIA = { inicio, titulo, subtitulo, gatos, capitulos, cartaFinal }`. Las fotos van en `fotos/`, también ignorada.
 
 ## Código
-- `art.js`: escenarios por capas · `people.js`: personajes, moto y gatos · `puzzles.js`: acertijos · `game.js`: motor
+- `art.js`: escenarios por capas · `people.js`: personajes, moto y gatos · `retos.js` y `takos.js`: minijuegos · `game.js`: motor
 
 ## Probar
 ```sh
@@ -18,7 +18,7 @@ Para saltar a un capítulo: `?cap=2` (0 a 4).
 Súbelo a un hosting estático con HTTPS y, en el móvil, «Añadir a pantalla de inicio».
 
 ## Controles
-En el móvil, botones en pantalla: flechas para caminar, salto y mano para usar lo que haya cerca. Los acertijos y los gatos se tocan directamente. Teclado: flechas, espacio y Enter.
+En el móvil, botones en pantalla: flechas para caminar, salto y mano para usar lo que haya cerca. Los minijuegos se juegan tocando la pantalla. Teclado: flechas, espacio y Enter.
 
 ## Aspecto pintado
 
@@ -36,8 +36,14 @@ El modelo y sus texturas están en `personajes/`, que no se sube al repositorio.
 
 `takos.js`: 30 segundos para comer tacos de un plato giratorio. Se activa en el recuerdo que tenga `juego: "tacos"` y `rotulo` en `historia.js`; después se repite tocando la fachada.
 
+## Minijuegos
+
+`retos.js`: metro (girar vías), cuadros (recomponerlos), moto (carrera nocturna en 3D), guitarra (ritmo), torre (apilar cajas) y gatos (reflejos). Comparten portada, cuenta atrás y estrellas. Cada uno es un objeto con `nueva`, `toca`, `tecla`, `update` y `draw`. Qué juego guarda cada recuerdo se decide en `RETO`, en `game.js`.
+
 ## Escenarios y rendimiento
 
-- `escena.js`: los fondos y edificios son láminas que se pintan una vez y solo se desplazan. Las figuras 3D van en su propio lienzo, entre uno de detrás (`#c`) y otro de delante (`#c2`). Si el móvil no llega, la resolución baja sola.
-- `lugares.js`: monumentos y objetos con los que se puede interactuar. Las imágenes de `lugares/` salen de modelos 3D propios.
-- En `historia.js`, cada capítulo puede llevar `lugares: [[x, nombre, zona]]` para el cartel de dónde se está, y `metro`, `portal` o `placa` para los rótulos.
+- `fuente/calle3d.js` construye las calles en metros con three.js, a partir de los edificios de `fuente/monumentos.js`; se compila dentro de `figuras3d.js`. La pareja camina por el plano z = 0, que coincide con las coordenadas 2D del juego (126 unidades por metro). Las piezas se unen por material y las sombras se calculan una sola vez.
+- `escena.js`: decide qué capas se ven. La casa, y las calles si no hay WebGL, usan láminas pintadas. Si el móvil no llega, la resolución baja sola.
+- `lugares.js`: monumentos y objetos con los que se puede interactuar.
+- `mapa/`: capturas de cada escenario para el mapa.
+- En `historia.js`, cada capítulo puede llevar `lugares: [[x, nombre, zona]]` para el nombre de dónde se está, y `metro`, `portal` o `placa` para los rótulos.

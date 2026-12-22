@@ -201,3 +201,5 @@ const Art = {
 };
 window.Art = Art;
 })();
+/** Texto suelto sobre la escena, legible sin necesidad de caja. */
+window.Art.rotulo = (c, s, x, y, px, col) => { c.font = `400 ${px}px "Young Serif",Georgia,serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.strokeStyle = "rgba(14,8,30,.28)"; c.lineWidth = px * .5; c.strokeText(s, x, y); c.strokeStyle = "rgba(14,8,30,.78)"; c.lineWidth = px * .2; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };

@@ -6,7 +6,7 @@ window.CONFIG = {
   titulo: "Nuestro Viaje",
   subtitulo: "Una historia para jugarla juntos",
   gatos: { naranja: "Gato naranja", negro: "Gato negro" },
-  // Un acertijo por tema. El último recuerdo de cada capítulo aparece al resolverlo. foto: ruta opcional.
+  // Un minijuego por tema. El último recuerdo de cada capítulo aparece al resolverlo. foto: ruta opcional.
   // Un capítulo puede abrir con un chat: chat: { app, nombre, mensajes: [["ella", "…"], ["el", "…"]], nota }
   capitulos: ["madrid|Madrid", "moto|En moto", "granada|Granada", "legazpi|El barrio", "casa|La casa"].map(x => {
     const [tema, titulo] = x.split("|");
