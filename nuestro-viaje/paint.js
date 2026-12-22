@@ -7,22 +7,26 @@ const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >>
 const mix = (a, b, t) => { const p = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], A = p(a), B = p(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
 
 // ───── pinceles ─────
+const INK = "#1d1430";
 function blob(c, x, y, rx, ry, col, a) {
+  if (Paint.cartoon && a >= .8) { c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y, rx * .7, ry * .7, 0, 0, 7); c.stroke(); c.fill(); return; }
   c.save(); c.translate(x, y); c.scale(1, ry / rx);
   const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, hexA(col, a)); g.addColorStop(1, hexA(col, 0));
   c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, 7); c.fill(); c.restore();
 }
 // forma con borde irregular, varias pasadas translúcidas (efecto acuarela)
 function shape(c, pts, col, a = 1, passes = 3, jit = 2.5, r = Math.random) {
+  if (Paint.cartoon) { passes = 1; jit = 0; a = 1; }
   for (let p = 0; p < passes; p++) {
     c.fillStyle = hexA(col, a / (p ? 2.2 : 1)); c.beginPath();
     const P = pts.map(q => [q[0] + (r() - .5) * jit * (p + 1), q[1] + (r() - .5) * jit * (p + 1)]);
     c.moveTo((P[0][0] + P[P.length - 1][0]) / 2, (P[0][1] + P[P.length - 1][1]) / 2);
     for (let i = 0; i < P.length; i++) { const n = P[(i + 1) % P.length]; c.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + n[0]) / 2, (P[i][1] + n[1]) / 2); }
-    c.fill();
+    c.fill(); if (Paint.cartoon) { c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); }
   }
 }
 function strokes(c, x, y, w, h, col, n, a, len = 14, ang = 1.2, r = Math.random) {
+  if (Paint.cartoon) return;
   c.lineCap = "round";
   for (let i = 0; i < n; i++) { const sx = x + r() * w, sy = y + r() * h, an = ang + (r() - .5) * .8; c.strokeStyle = hexA(col, a * (.4 + r() * .6)); c.lineWidth = 1.5 + r() * 3.5; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.cos(an) * len * (.5 + r()), sy + Math.sin(an) * len * (.5 + r())); c.stroke(); }
 }
@@ -38,6 +42,7 @@ function cloudSprite(seed, w, h, light, shade) {
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const c = cv.getContext("2d"), r = mkRnd(seed);
   const cs = []; for (let i = 0; i < 15; i++) cs.push([w * (.15 + r() * .7), h * (.7 - Math.sin(i / 14 * 3.14) * .26 + (r() - .5) * .08), h * (.11 + r() * .15) * (1 - Math.abs(i - 7) / 18)]);
   cs.sort((a, b) => b[1] - a[1]);
+  if (Paint.cartoon) { c.fillStyle = INK; cs.forEach(([x, y, rr]) => { c.beginPath(); c.arc(x, y, rr + 3, 0, 7); c.fill(); }); }
   c.fillStyle = shade; cs.forEach(([x, y, rr]) => { c.beginPath(); c.arc(x, y + 4, rr, 0, 7); c.fill(); });
   c.fillStyle = light; cs.forEach(([x, y, rr]) => { c.beginPath(); c.arc(x - 2, y - 3, rr * .93, 0, 7); c.fill(); });
   c.globalCompositeOperation = "destination-out"; c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(0, h * .9, w, h);
@@ -70,7 +75,7 @@ const BAKE = {
   },
   faroles(L, r) {
     const house = (c, x, base, w, h, wall, roof, glow) => {
-      const g = c.createLinearGradient(0, base - h, 0, base); g.addColorStop(0, wall); g.addColorStop(1, mix(wall, "#120a22", .35)); c.fillStyle = g; c.fillRect(x, base - h, w, h + 90);
+      const g = c.createLinearGradient(0, base - h, 0, base); g.addColorStop(0, wall); g.addColorStop(1, mix(wall, "#120a22", .35)); c.fillStyle = g; c.fillRect(x, base - h, w, h + 90); if (Paint.cartoon) { c.strokeStyle = INK; c.lineWidth = 3; c.strokeRect(x, base - h, w, h + 90); }
       strokes(c, x, base - h, w, h, mix(wall, "#ffffff", .15), Math.round(w * h / 160), .12, 12, 1.57, r);
       shape(c, [[x - 12, base - h + 4], [x + w / 2, base - h - 34 - r() * 14], [x + w + 12, base - h + 4], [x + w, base - h + 12], [x, base - h + 12]], roof, 1, 3, 2.5, r);
       strokes(c, x - 8, base - h - 30, w + 16, 34, mix(roof, "#ffffff", .25), 18, .22, 12, .2, r);
@@ -96,7 +101,7 @@ const BAKE = {
       let x = -40; const rr = mkRnd(seed);
       while (x < WORLD * par + 1300) {
         const w = wd * (.7 + rr() * .8), top = 20 + rr() * 70;
-        c.fillStyle = col; c.fillRect(x, top, w, GROUND + 30 - top); strokes(c, x, top, w, GROUND - top, hi, Math.round(w * 5), .16, 24, 1.57, rr); strokes(c, x, top, w, GROUND - top, "#04100f", Math.round(w * 3), .2, 20, 1.57, rr);
+        c.fillStyle = col; c.fillRect(x, top, w, GROUND + 30 - top); if (Paint.cartoon) { c.strokeStyle = INK; c.lineWidth = 3; c.strokeRect(x, top, w, GROUND + 30 - top); } strokes(c, x, top, w, GROUND - top, hi, Math.round(w * 5), .16, 24, 1.57, rr); strokes(c, x, top, w, GROUND - top, "#04100f", Math.round(w * 3), .2, 20, 1.57, rr);
         for (let k = 0; k < 6; k++) blob(c, x + w / 2 + (rr() - .5) * w * 3, top - 10 + rr() * 40, w * 1.8, w * 1.2, col, .95);
         for (let k = 0; k < 4; k++) blob(c, x + w / 2 + (rr() - .5) * w * 3, top - 22 + rr() * 30, w * 1.2, w * .8, hi, .25);
         x += w + 40 + rr() * 150; }
@@ -116,7 +121,7 @@ const SKY = {
 const CLOUD = { agua: ["#ffffff", "#bdd4ea"], faroles: ["#ffb9a0", "#7a4d86"], banos: ["#6a8fb0", "#223d5c"], estrellas: ["#4a5a9a", "#1c2458"] };
 
 const Paint = {
-  grain: null, layers: [], sky: null, clouds: [],
+  cartoon: false, grain: null, layers: [], sky: null, clouds: [],
   bake(tema, W, scale, dpr) {
     const r = mkRnd(1234); this.layers = []; const L = []; BAKE[tema](L, r);
     L.forEach(l => {
@@ -126,7 +131,7 @@ const Paint = {
     // cielo: degradado + manchas de acuarela
     const k = Math.min(scale * dpr, 2), sk = document.createElement("canvas"); sk.width = Math.ceil(W * k); sk.height = Math.ceil(H * k); const c = sk.getContext("2d"); c.scale(k, k);
     const g = c.createLinearGradient(0, 0, 0, GROUND); SKY[tema].forEach((col, i, a) => g.addColorStop(i / (a.length - 1), col)); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const rr = mkRnd(77); for (let i = 0; i < 90; i++) { const y = rr() * GROUND, cl = SKY[tema][Math.min(2, Math.floor(y / GROUND * 3))]; blob(c, rr() * W, y, 80 + rr() * 160, 30 + rr() * 60, rr() < .5 ? mix(cl, "#ffffff", .25) : mix(cl, "#000000", .15), .16); }
+    const rr = mkRnd(77); for (let i = 0; i < (Paint.cartoon ? 0 : 90); i++) { const y = rr() * GROUND, cl = SKY[tema][Math.min(2, Math.floor(y / GROUND * 3))]; blob(c, rr() * W, y, 80 + rr() * 160, 30 + rr() * 60, rr() < .5 ? mix(cl, "#ffffff", .25) : mix(cl, "#000000", .15), .16); }
     this.sky = sk;
     this.clouds = CLOUD[tema] ? [0, 1, 2, 3, 4, 5].map(i => cloudSprite(40 + i * 7, 300, 140, CLOUD[tema][0], CLOUD[tema][1])) : [];
     if (!this.grain) this.grain = grainTile();

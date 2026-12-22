@@ -8,9 +8,12 @@ const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647);
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-let estilo = "pixel";
-try { estilo = localStorage.getItem("nv-estilo") || "pixel"; } catch (e) {}
+const ESTILOS = { cartoon: "cartoon", pixel: "pixel art", pintado: "pintado" };
+const siguiente = () => { const k = Object.keys(ESTILOS); return k[(k.indexOf(estilo) + 1) % k.length]; };
+let estilo = "cartoon";
+try { estilo = localStorage.getItem("nv-estilo2") || "cartoon"; } catch (e) {}
 const pedido = new URLSearchParams(location.search).get("estilo"); if (pedido) estilo = pedido;
+if (!ESTILOS[estilo]) estilo = "cartoon";
 
 // ───────────── Audio (generado, sin archivos) ─────────────
 const Audio_ = {
@@ -60,7 +63,7 @@ const saveGame = () => { try { localStorage.setItem("nv-save", JSON.stringify({ 
 const ACC = { agua: "#ffffff", faroles: "#ffcf7a", banos: "#ffd27a", bosque: "#c8ff9a", estrellas: "#fff2b8" };
 const theme = () => ({ acc: ACC[CFG.capitulos[S.chap].tema] });
 const temaId = () => CFG.capitulos[S.chap].tema;
-function rebake() { Paint.bake(S.mode === "title" ? "estrellas" : temaId(), S.W, S.scale, S.dpr || 1); }
+function rebake() { Paint.cartoon = estilo === "cartoon"; Paint.bake(S.mode === "title" ? "estrellas" : temaId(), S.W, S.scale, S.dpr || 1); }
 
 // ───────────── Construcción de capítulo ─────────────
 function buildChapter(i) {
@@ -221,7 +224,7 @@ function update(dt) {
 function resize() {
   const w = innerWidth, h = innerHeight, pixel = estilo === "pixel";
   const dpr = pixel ? 225 / h : Math.min(devicePixelRatio || 1, 2);
-  document.body.classList.toggle("pixel", pixel); $("estilo").textContent = pixel ? "Ver pintado" : "Ver pixel art";
+  document.body.classList.toggle("pixel", pixel); document.body.classList.toggle("cartoon", estilo === "cartoon"); $("estilo").textContent = "Ver " + ESTILOS[siguiente()];
   cv.width = w * dpr; cv.height = h * dpr; S.scale = h / H; S.W = Math.max(w / S.scale, 560); S.dpr = dpr;
   clearTimeout(resize.t); resize.t = setTimeout(() => { if (S.mode !== "intro") rebake(); }, 200);
 }
@@ -300,6 +303,7 @@ function drawGround(id) {
 
 function person(x, y, dir, ph, moving, girl) {
   if (estilo === "pixel") return Pixel.person(ctx, x, y, dir, ph, moving, girl, CFG.colores);
+  if (estilo === "cartoon") return Cartoon.person(ctx, x, y, dir, ph, moving, girl, CFG.colores, S.t);
   const C = CFG.colores, hair = girl ? C.ellaPelo : C.elPelo, cloth = girl ? C.ellaRopa : C.elRopa;
   const sw = moving ? Math.sin(ph) : 0, bob = moving ? Math.abs(Math.cos(ph)) * 2 : Math.sin(S.t * 2) * .6, h = girl ? 50 : 54;
   ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
@@ -363,6 +367,7 @@ function render() {
   const id = temaId();
   Paint.drawSky(ctx, S); Paint.drawClouds(ctx, S); LIVE[id](); drawGround(id);
   ctx.save(); ctx.translate(-S.cam, 0);
+  if (estilo === "cartoon") { ctx.shadowColor = "#1d1430"; ctx.shadowOffsetX = ctx.shadowOffsetY = 2.5 * S.scale * d; }
   for (const l of S.lanterns) {
     if (l.x < S.cam - 60 || l.x > S.cam + S.W + 60) continue;
     if (l.flower) {
@@ -374,6 +379,7 @@ function render() {
   drawGate(theme(), id);
   S.puzzle.draw(ctx, S.t);
   for (const s of S.sprites) sootSprite(s);
+  ctx.shadowColor = "transparent";
   for (const o of S.orbs) if (!(o.locked && !S.puzzle.solved)) orb(o);
   person(S.g.x, S.g.y, S.g.dir, S.g.ph, S.g.moving, true);
   person(S.p.x, S.p.y, S.p.dir, S.p.ph, S.p.moving, false);
@@ -381,7 +387,7 @@ function render() {
   ctx.restore();
   finish();
 }
-function finish() { if (estilo === "pixel") Pixel.quantize(cv, ctx); else Paint.overlay(ctx, S); }
+function finish() { if (estilo === "pixel") Pixel.quantize(cv, ctx); else if (estilo === "pintado") Paint.overlay(ctx, S); }
 
 function drawTitleBg() {
   S.cam = (S.t * 25) % 800; Paint.drawSky(ctx, S); LIVE.estrellas(); drawGround("estrellas");
@@ -390,8 +396,8 @@ function drawTitleBg() {
 }
 
 $("estilo").onclick = () => {
-  estilo = estilo === "pixel" ? "pintado" : "pixel";
-  try { localStorage.setItem("nv-estilo", estilo); } catch (e) {}
+  estilo = siguiente();
+  try { localStorage.setItem("nv-estilo2", estilo); } catch (e) {}
   resize(); clearTimeout(resize.t); rebake();
 };
 
