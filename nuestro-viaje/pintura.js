@@ -4,13 +4,14 @@
 "use strict";
 const VH = 540, YO = 104, U = 1250 / 1920, TOP = -90, TILE_H = 967 * U, img = {};
 const load = (k, src) => new Promise(r => { const i = new Image(); i.onload = () => { img[k] = i; r(); }; i.onerror = () => r(); i.src = src; });
-const ready = Promise.all([...["madrid", "noche", "granada-lejos", "granada-cerca", "barrio", "casa"].map(k => load(k, `pintura/${k}.webp`)), ...["tronco", "zapato", "retrato", "rubio", "lola"].map(k => load(k, `personajes/${k}.webp`))]);
+const ready = Promise.all([...["madrid", "noche", "granada-lejos", "granada-cerca", "barrio", "dolomitas", "casa"].map(k => load(k, `pintura/${k}.webp`)), ...["tronco", "zapato", "retrato", "rubio", "lola"].map(k => load(k, `personajes/${k}.webp`))]);
 // wash: velo de luz al empezar y al acabar el capítulo. tint: luz de la escena sobre las figuras.
 const SC = {
   madrid: { tile: "madrid", world: 6400, wash: ["255,190,110", 0, .16], tint: ["#ffb870", .05] },
   moto: { tile: "noche", world: 6400, dy: -76, road: true, wash: ["20,10,50", 0, .12], tint: ["#1c2a6e", .3] },
   granada: { tile: "granada-cerca", far: "granada-lejos", world: 6400, wash: ["255,150,80", 0, .14], tint: ["#ffa860", .09] },
   legazpi: { tile: "barrio", world: 6400, wash: ["90,30,90", 0, .16], tint: ["#c25a80", .16] },
+  dolomitas: { tile: "dolomitas", world: 5000, dy: 90, wash: ["255,190,150", 0, .1], tint: ["#ffd9a8", .06] },
   casa: { tile: "casa", world: 2500, solo: true, wash: ["255,190,120", 0, 0], tint: ["#ffab66", .1] }
 };
 /** Repite la pintura alternando el reflejo para que las juntas no se vean. */

@@ -7,7 +7,7 @@ const { G: GROUND, mk, glow } = Art, { VH: H, YO, SC, img } = Pintura; let WORLD
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, wait = ms => new Promise(r => setTimeout(r, ms));
 const LAST = CFG.capitulos.length - 1, SPEED = 185;
 /** Dónde está cada recuerdo y qué juego lo guarda. Las calles miden 6400; la casa, 2500. */
-const SITIO = { madrid: [1330, 3380, 4850], moto: [4662, 3503, 5560], granada: [1330, 4100, 5116], legazpi: [1250, 3200, 4830], casa: [720, 1160, 1560] }, RETO = { madrid: [0, 0, "metro"], moto: ["cuadros", "tacos", "moto"], granada: [0, 0, "guitarra"], legazpi: [0, 0, "torre"], casa: [0, 0, "gatos"] };
+const SITIO = { madrid: [1330, 3380, 4850], moto: [4662, 3503, 5560], granada: [1330, 4100, 5116], legazpi: [1250, 3200, 4830], dolomitas: [1000, 2720, 4440], casa: [720, 1160, 1560] }, RETO = { madrid: [0, 0, "metro"], moto: ["cuadros", "tacos", "moto"], granada: [0, 0, "guitarra"], legazpi: [0, 0, "torre"], dolomitas: [0, 0, "curvas"], casa: [0, 0, "gatos"] };
 
 // ───────────── Sonido: caja de música generada ─────────────
 const Snd = {
@@ -22,7 +22,7 @@ const Snd = {
   note(f, t, v, len, type = "triangle") { const ac = this.ac, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + len + .05); },
   tick() { // arpegio de 8 pasos por acorde: I – vi – IV – V con una melodía pentatónica
     if (!this.on || document.hidden) { this.next = this.ac.currentTime + .1; return; }
-    const root = [261.6, 220, 246.9, 196, 233.1][S.chap] || 261.6, hz = n => root * 2 ** (n / 12), CH = [[0, 4, 7, 12], [-3, 0, 4, 9], [-7, -3, 0, 5], [-5, -1, 2, 7]], MEL = [12, null, 16, 14, null, 12, 9, null, 7, null, 9, 12, null, 14, null, null, 16, null, 19, 16, null, 14, 12, null, 14, null, 12, 9, null, 7, null, null];
+    const root = ({ madrid: 261.6, moto: 220, granada: 246.9, legazpi: 196, dolomitas: 293.7, casa: 233.1 })[tema()] || 261.6, hz = n => root * 2 ** (n / 12), CH = [[0, 4, 7, 12], [-3, 0, 4, 9], [-7, -3, 0, 5], [-5, -1, 2, 7]], MEL = [12, null, 16, 14, null, 12, 9, null, 7, null, 9, 12, null, 14, null, null, 16, null, 19, 16, null, 14, 12, null, 14, null, 12, 9, null, 7, null, null];
     while (this.next < this.ac.currentTime + .4) { const i = this.step, ch = CH[(i >> 3) % 4]; this.note(hz(ch[[0, 2, 1, 3, 2, 1, 3, 2][i % 8]]), this.next, .05, 1.1); if (i % 8 === 0) this.note(hz(ch[0] - 12), this.next, .085, 2.8, "sine"); const n = MEL[i % 32]; if (n !== null && (i >> 5) % 2) this.note(hz(n), this.next, .055, 1.6, "sine"); this.step++; this.next += .31; }
   },
   chime(n = 0) { if (!this.ac || !this.on) return; const sc = [523.3, 587.3, 659.3, 784, 880, 1046.5], t = this.ac.currentTime; [0, 2, 4].forEach((k, i) => this.note(sc[(n + k) % 6] * (n + k > 5 ? 2 : 1), t + i * .08, .12, 1.3)); },
@@ -37,6 +37,8 @@ const Snd = {
 
 // ───────────── Estado ─────────────
 let save = { chap: 0, found: [] }; try { save = JSON.parse(localStorage.getItem("nv-save")) || save; } catch (e) {}
+/** Si la historia ha ganado capítulos desde la última partida, lo guardado se recoloca en los suyos. */
+const ORDEN = CFG.capitulos.map(c => c.tema); { const v = save.orden || ["madrid", "moto", "granada", "legazpi", "casa"]; if (v.join() !== ORDEN.join()) { const n = i => Math.max(0, ORDEN.indexOf(v[i])), m = k => { const q = /^(s?)(\d+)(:.*)$/.exec(k); return q && ORDEN.includes(v[q[2]]) ? q[1] + n(+q[2]) + q[3] : ""; }; save.chap = n(save.chap || 0); save.max = n(save.max || 0); const u = ORDEN.indexOf("casa"); save.found = save.found.map(m).filter(k => k && !k.startsWith(u + ":")); save.hearts = (save.hearts || []).map(m).filter(Boolean); } }
 save.max = Math.max(save.max || 0, save.chap || 0);
 const S = {
   mode: "title", chap: 0, t: 0, cam: 0, W: 800, scale: 1, k: 1, keys: {}, ptr: null, auto: 0, fade: 0,
@@ -44,7 +46,7 @@ const S = {
   cats: [], hearts: [], max: save.max, fin: !!save.fin, tacos: save.tacos || 0, hset: new Set(save.hearts || []),
   orbs: [], retos: save.retos || {}, sprites: [], parts: [], found: 0, foundSet: new Set(save.found), gate: { x: WORLD - 170, open: false, a: 0 }
 };
-const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ chap: S.chap, max: S.max, fin: S.fin, tacos: S.tacos, retos: S.retos, found: [...S.foundSet], hearts: [...S.hset] })); } catch (e) {} };
+const store = () => { try { localStorage.setItem("nv-save", JSON.stringify({ orden: ORDEN, chap: S.chap, max: S.max, fin: S.fin, tacos: S.tacos, retos: S.retos, found: [...S.foundSet], hearts: [...S.hset] })); } catch (e) {} };
 const tema = () => S.mode === "title" ? "estrellas" : CFG.capitulos[S.chap].tema;
 
 /** Un visor puede enmarcar el juego (caja) o ponerle su barra encima sin avisar de los márgenes (bajo). */
@@ -63,11 +65,11 @@ addEventListener("resize", resize); resize();
 
 function buildChapter(i) {
   S.chap = i; S.max = Math.max(S.max, i); WORLD = SC[CFG.capitulos[i].tema].world; S.gate.x = WORLD - 170;  const ch = CFG.capitulos[i], r = mk(97 + i * 31), n = ch.recuerdos.length;
-  S.orbs = ch.recuerdos.map((m, k) => { const juego = m.juego || k === n - 1 && RETO[ch.tema][2] || k < n - 1 && RETO[ch.tema][k] || "", x = n === 3 ? SITIO[ch.tema][k] : 720 + k * ((SITIO[ch.tema][2] - 720) / Math.max(1, n - 1)); return { m, k, juego: juego === "tacos" && !m.rotulo ? "" : juego, x, y: GROUND - (juego ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
+  S.orbs = ch.recuerdos.map((m, k) => { const juego = m.juego || k === n - 1 && RETO[ch.tema][2] || k < n - 1 && k < 2 && RETO[ch.tema][k] || "", x = SITIO[ch.tema].length === n ? SITIO[ch.tema][k] : ch.tema === "casa" && n === 4 ? [560, 840, 1160, 1560][k] : 720 + k * ((SITIO[ch.tema][2] - 720) / Math.max(1, n - 1)); return { m, k, juego: juego === "tacos" && !m.rotulo ? "" : juego, x, y: GROUND - (juego ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
   S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
   S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map(c => ({ ...c, at: 0, up: 0, happy: 0, wait: 0, x: c.spots[0] })) : [];
   if (ch.tema === "madrid" || ch.tema === "legazpi") for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
-  Escena.monta(ch.tema, ch); if (F3()) Figuras.luz(...SC[ch.tema].tint); Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
+  Escena.monta(ch.tema, ch); if (F3()) { Figuras.luz(...SC[ch.tema].tint); Figuras.viste(ch.tema === "dolomitas" ? "monte" : ""); } Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
   Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cam = 0;
   $("hudChap").textContent = ch.titulo; hud(); store();
 }
@@ -164,7 +166,7 @@ const accion = () => { const o = jugable(); if (o) { repetir(o); return true; } 
 $("padUse").addEventListener("pointerdown", e => { e.preventDefault(); Snd.start(); if (S.mode === "play") accion(); });
 const jump = () => { if (S.mode !== "play") return; if (S.p.ground) { S.p.vy = -690; S.p.ground = false; S.squash = -.5; S.buf = 0; Snd.blip(); } else S.buf = .14; };
 addEventListener("keydown", e => { if (S.mode !== "play") return; S.keys[e.key] = true; if (e.key === " " || e.key === "ArrowUp") { if (!e.repeat) jump(); e.preventDefault(); } });
-addEventListener("keyup", e => S.keys[e.key] = false); addEventListener("blur", () => { S.keys = {}; S.ptr = null; dedo(0); });
+addEventListener("keyup", e => { S.keys[e.key] = false; if (S.mode === "reto") Retos.sueltaTecla(e.key); }); addEventListener("blur", () => { S.keys = {}; S.ptr = null; dedo(0); });
 st.addEventListener("pointerdown", e => { Snd.start(); S.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; });
 st.addEventListener("pointermove", e => { if (S.ptr && e.pointerId === S.ptr.id) { if (S.mode === "mirador") Lugares.mirador.mueve((e.clientX - S.ptr.x) / innerHeight * .26, (e.clientY - S.ptr.y) / innerHeight * .46); S.ptr.x = e.clientX; S.ptr.y = e.clientY; } });
 addEventListener("pointercancel", () => S.ptr = null);
@@ -205,7 +207,7 @@ function update(dt) {
 
 // ───────────── Dibujo ─────────────
 function motes(id) { // luciérnagas, polen, vapor
-  const kind = { madrid: ["#fff6da", 14, .35], moto: ["#ffce8a", 12, .35], granada: ["#fff2cc", 20, .5], legazpi: ["#ffe6b8", 16, .4], casa: ["#ffe2ac", 14, .3], estrellas: ["#ffe9a8", 24, .55] }[id], r = mk(3);
+  const kind = { madrid: ["#fff6da", 14, .35], moto: ["#ffce8a", 12, .35], granada: ["#fff2cc", 20, .5], legazpi: ["#ffe6b8", 16, .4], dolomitas: ["#fffbe0", 18, .45], casa: ["#ffe2ac", 14, .3], estrellas: ["#ffe9a8", 24, .55] }[id], r = mk(3);
   for (let i = 0; i < kind[1]; i++) { const d = .4 + r() * .8, x = ((r() * 2000 - S.cam * d + Math.sin(S.t * .5 + i) * 34) % 2000 + 2000) % 2000 - 60, y = 150 + r() * 320 + Math.cos(S.t * .7 + i * 2) * 20, a = kind[2] * (.25 + .75 * Math.max(0, Math.sin(S.t * 1.5 + i * 2.1))); if (x > S.W + 20) { continue; } glow(ctx, x, y, 11 * d, kind[0], a); ctx.fillStyle = `rgba(255,255,238,${a})`; ctx.beginPath(); ctx.arc(x, y, 1.3 * d, 0, 7); ctx.fill(); }
 }
 function orb(o) {

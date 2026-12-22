@@ -8,7 +8,7 @@ window.CONFIG = {
   gatos: { naranja: "Gato naranja", negro: "Gato negro" },
   // Un minijuego por tema. El último recuerdo de cada capítulo aparece al resolverlo. foto: ruta opcional.
   // Un capítulo puede abrir con un chat: chat: { app, nombre, mensajes: [["ella", "…"], ["el", "…"]], nota }
-  capitulos: ["madrid|Madrid", "moto|En moto", "granada|Granada", "legazpi|El barrio", "casa|La casa"].map(x => {
+  capitulos: ["madrid|Madrid", "moto|En moto", "granada|Granada", "legazpi|El barrio", "dolomitas|Dolomitas", "casa|La casa"].map(x => {
     const [tema, titulo] = x.split("|");
     return { tema, titulo, subtitulo: "", recuerdos: [1, 2, 3].map(n => ({ titulo: "Recuerdo " + n, fecha: "", texto: "Escribe aquí este recuerdo.", foto: "" })) };
   }),

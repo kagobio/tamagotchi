@@ -12,6 +12,7 @@ const OUTFITS = {
   moto:      { el: { top: "blue", pants: "#26262d", hat: "helmet" }, ella: { top: "tank", moto: true, pants: "#5f7f98", hat: "helmet", shoe: WHITE } },
   granada:   { el: { top: "plaid", pants: "#2c2d35", shades: true }, ella: { top: "cream", pants: "#8fb0c8", shades: true, bag: true, shoe: WHITE } },
   legazpi:   { el: { top: "sport", pants: "#3c3f49", hat: "cap" }, ella: { top: "tank", pants: "#8b8a72", cargo: true, glasses: true, shoe: WHITE } },
+  dolomitas: { el: { top: "plaid", pants: "#2c2d35" }, ella: { top: "cream", pants: "#8fb0c8", glasses: true, shoe: WHITE } },
   casa:      { el: { top: "stripe", pants: "#26262d" }, ella: { top: "cream", pants: "#6f7560", cargo: true, glasses: true, shoe: WHITE } },
   estrellas: { el: { top: "stripe", pants: "#26262d" }, ella: { top: "blazer", pants: JEANS, shoe: WHITE } }
 };

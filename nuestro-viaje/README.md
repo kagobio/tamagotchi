@@ -1,6 +1,6 @@
 # Nuestro Viaje
 
-Juego PWA sobre una historia de pareja: cinco capítulos (Madrid, en moto, Granada, Legazpi y casa) por calles en 3D, con siete minijuegos. Sin servidor: gráficos con canvas y WebGL, música generada con WebAudio y funciona sin conexión.
+Juego PWA sobre una historia de pareja: seis capítulos (Madrid, en moto, Granada, Legazpi, Dolomitas y casa) por calles en 3D, con ocho minijuegos. Sin servidor: gráficos con canvas y WebGL, música generada con WebAudio y funciona sin conexión.
 
 ## Personalizar
 `config.js` lleva textos de ejemplo. Para los de verdad crea `historia.js` (git lo ignora, así no se publica) con `window.HISTORIA = { inicio, titulo, subtitulo, gatos, capitulos, cartaFinal }`. Las fotos van en `fotos/`, también ignorada.
@@ -12,7 +12,7 @@ Juego PWA sobre una historia de pareja: cinco capítulos (Madrid, en moto, Grana
 ```sh
 cd nuestro-viaje && python3 -m http.server 8080
 ```
-Para saltar a un capítulo: `?cap=2` (0 a 4).
+Para saltar a un capítulo: `?cap=2` (0 a 5).
 
 ## Instalar en el móvil
 Súbelo a un hosting estático con HTTPS y, en el móvil, «Añadir a pantalla de inicio».
@@ -38,7 +38,7 @@ El modelo y sus texturas están en `personajes/`, que no se sube al repositorio.
 
 ## Minijuegos
 
-`retos.js`: metro (girar vías), cuadros (recomponerlos), moto (carrera nocturna en 3D), guitarra (ritmo), torre (apilar cajas) y gatos (reflejos). Comparten portada, cuenta atrás y estrellas. Cada uno es un objeto con `nueva`, `toca`, `tecla`, `update` y `draw`. Qué juego guarda cada recuerdo se decide en `RETO`, en `game.js`.
+`retos.js`: metro (girar vías), cuadros (recomponerlos), moto (carrera nocturna en 3D), guitarra (ritmo), torre (apilar cajas), curvas (puerto de montaña en furgoneta; la carretera se dobla en el sombreador de vértices) y gatos (reflejos). Comparten portada, cuenta atrás y estrellas. Cada uno es un objeto con `nueva`, `toca`, `tecla`, `update` y `draw`. Qué juego guarda cada recuerdo se decide en `RETO`, en `game.js`.
 
 ## Escenarios y rendimiento
 

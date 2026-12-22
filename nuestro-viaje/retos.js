@@ -1,5 +1,5 @@
 /** Los juegos de cada lugar. Todos comparten portada, cuenta atrás, marcador y estrellas; cada uno pone sus reglas.
-    metro (Madrid) · cuadros y moto (en moto) · guitarra (Granada) · torre (Legazpi) · gatos (casa). */
+    metro (Madrid) · cuadros y moto (en moto) · guitarra (Granada) · torre (Legazpi) · curvas (Dolomitas) · gatos (casa). */
 (() => {
 "use strict";
 const TAU = Math.PI * 2, $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, az = n => Math.random() * n | 0, sale = t => 1 - (1 - clamp(t)) ** 3;
@@ -149,6 +149,41 @@ const torre = {
   }
 };
 
+// ───────────── Dolomitas: puerto de montaña en furgoneta ─────────────
+/** Curvas del puerto: [metros, grados], a la derecha en positivo. */
+const PUERTO = [[70, 0], [95, 45], [90, -60], [40, 0], [150, 115], [145, -110], [50, 15], [95, 60], [85, -65], [155, -120], [60, 0], [135, 100], [90, -50]], FINAL = PUERTO.reduce((a, s) => a + s[0], 0);
+const curvatura = s => { if (s < 0) return 0; for (const [l, g] of PUERTO) { if (s < l) return g * Math.PI / 180 / l * (1 - Math.cos(s / l * TAU)); s -= l; } return 0; }, cota = s => 2.6 * Math.sin(s / 64) + 1.1 * Math.sin(s / 29);
+const curvas = {
+  titulo: "El puerto en furgoneta", pista: "Mantén pulsado un lado de la pantalla para girar hacia él. En las curvas la furgoneta se va hacia fuera: aguántala, recoged corazones y ojo con las vacas y los coches.", capas: "juego", musica: 1,
+  nueva(e) { Object.assign(e, { d: 0, x: 1.9, v: 9, vx: 0, giro: 0, vol: 0, lean: 0, bote: 0, golpe: 0, golpes: 0, cor: 0, tot: 0, racha: 0, cosas: [], sig: 60, rumbo: 0, usa: { auto: 0, vaca: 0 }, ult: 1.9 }); if (window.Calle && Calle.activa) Calle.puerto.monta(); this.mira(e); },
+  crea(e) { const d = e.sig, l = [-2, 0, 2.1][az(3)], a = e.ult; for (let i = 0; i < 6; i++) { e.cosas.push({ tipo: "cor", x: lerp(a, l, clamp(i / 4)), d: d + i * 4.5, y: 1 }); e.tot++; } e.ult = l; const r = Math.random(), q = r < .42 ? "vaca" : r < .8 ? "auto" : "", i = q && e.usa[q]++ % 3; if (q && d > 90 && !e.cosas.some(k => k.tipo === q && k.i === i)) e.cosas.push(q === "vaca" ? { tipo: q, i, x: l > .5 ? -2.3 : l < -.5 ? 2.3 : Math.random() < .5 ? -2.9 : 2.9, d: d + 36, y: 0 } : { tipo: q, i, x: -2.25, d: d + 150, v: -8, y: 0 }); if (q === "auto") e.ult = 2.1; e.sig += 46; },
+  /** Forma de la carretera desde la furgoneta: [x, y, z, rumbo] cada 4 m, de −16 a 236. */
+  mira(e) { const P = e.camino = Array(64), y0 = cota(e.d), va = (i0, paso) => { let x = 0, z = 0, a = 0; for (let i = i0, s = 0; i >= 0 && i < 64; i += paso, s += paso * 4) { P[i] = [x, cota(e.d + s) - y0, z, a]; for (let q = 0; q < 4; q++) { const k = curvatura(e.d + s + paso * (q + .5)) * paso; a += k / 2; x += Math.sin(a) * paso; z -= Math.cos(a) * paso; a += k / 2; } } }; va(4, 1); va(4, -1); e.cam = { x: e.x * .62, y: 3.1, z: 6.9, cabeceo: -.15, fov: 50 + clamp((e.v - 12) / 12) * 5 }; },
+  gira(e, k) { if (k && k !== e.vol) io.nota(180, 0, .03, .1, "sawtooth"); e.vol = k; }, lado: x => x < W / 2 ? -1 : 1,
+  toca(e, x) { e.dedo = 1; this.gira(e, this.lado(x)); }, mueve(e, x) { if (e.dedo) this.gira(e, this.lado(x)); }, suelta(e) { e.dedo = 0; e.vol = 0; },
+  tecla(e, k) { if (k === "ArrowLeft" || k === "a") this.gira(e, -1); else if (k === "ArrowRight" || k === "d") this.gira(e, 1); else return k === " " || k === "ArrowUp"; return true; }, sueltaTecla(e, k) { if (k === "ArrowLeft" && e.vol < 0 || k === "ArrowRight" && e.vol > 0 || k === "a" && e.vol < 0 || k === "d" && e.vol > 0) e.vol = 0; },
+  update(e, dt) {
+    const K = curvatura(e.d), falta = FINAL - e.d, llega = falta < 36, max = llega ? Math.max(.6, falta * .7) : 17 + Math.min(5, e.d / 160) - Math.abs(K) * 130; e.v = llega ? Math.min(e.v, max) : lerp(e.v, max, Math.min(1, dt * (e.golpe > 0 ? .7 : 1.3))); e.d += e.v * dt; e.rumbo += K * e.v * dt; e.giro = lerp(e.giro, e.vol, Math.min(1, dt * 9));
+    const fuera = K * e.v * e.v * .4; e.vx = lerp(e.vx, e.giro * 7.4 - fuera, Math.min(1, dt * 7)); if (llega) e.vx = (1.6 - e.x) * 1.5; e.x += e.vx * dt; e.lean = lerp(e.lean, clamp(K * e.v * e.v * .008 + e.giro * .02, -.09, .09), Math.min(1, dt * 5)); e.golpe = Math.max(0, e.golpe - dt); e.bote = e.golpe > .9 ? Math.abs(Math.sin(e.golpe * 24)) * .1 : 0;
+    if (Math.abs(e.x) > 3.5) { const s = Math.sign(e.x), choca = Math.abs(e.vx) > 3 && e.golpe <= 0; e.x = s * 3.5; e.vx = 0; e.v = Math.max(8, e.v - dt * 9); if (choca) this.susto(e, s > 0 ? "¡El quitamiedos!" : "¡La cuneta!", 11); }
+    while (e.sig < e.d + 200 && e.sig < FINAL - 70) this.crea(e);
+    e.cosas = e.cosas.filter(k => { if (k.v && k.d - e.d < 190) k.d += k.v * dt; const z = k.d - e.d; if (k.tipo === "cor") { if (Math.abs(z) < 2.4 && Math.abs(k.x - e.x) < 1.6) { e.cor++; e.racha++; io.pick(e.racha); const p = this.pt(e, k.x, 1.3, z); lluvia(p.x, p.y, 5, ["#ff9a8a", "#ffd65c"], 200); if (e.racha % 20 === 0) dice("¡Racha de " + e.racha + "!", W / 2, 180, "#ffd65c", 42, 1.3); return false; } if (z < -3) { e.racha = 0; return false; } return true; }
+      if (e.golpe <= 0 && !llega && Math.abs(z) < (k.tipo === "auto" ? 4.2 : 2.7) && Math.abs(k.x - e.x) < (k.tipo === "auto" ? 1.7 : 1.9)) { if (k.tipo === "vaca") { io.nota(147, 0, .12, .7, "sawtooth"); io.nota(131, .2, .1, .6, "sawtooth"); } else for (const f of [392, 494]) io.nota(f, 0, .09, .45, "square"); this.susto(e, k.tipo === "vaca" ? "¡Muuu!" : "¡Piiii!", 6); } return z > -12; });
+    this.mira(e); if (falta < .8) { const p = e.cor / Math.max(1, e.tot); acaba(p > .7 && e.golpes < 3 ? 3 : p > .4 ? 2 : 1, "¡Menudo viaje!", `${e.cor} corazones recogidos y ${e.golpes ? e.golpes + (e.golpes > 1 ? " sustos" : " susto") : "ni un susto"}.`, e.cor); }
+  },
+  susto(e, s, v) { e.golpe = 1.4; e.golpes++; e.v = Math.min(e.v, v); e.racha = 0; io.mal(); dice(s, W / 2, 200, "#ffb08a", 42, 1.1); lluvia(W / 2, 400, 12, ["#ffd65c", "#cfc6b4"], 280); },
+  /** Punto de la carretera (lateral, alto, metros por delante) → pantalla. */
+  pt(e, x, y, s) { const f = clamp((s + 16) / 4, 0, 62.99), i = f | 0, u = f - i, [a, b] = [e.camino[i], e.camino[i + 1]], q = a.map((n, j) => lerp(n, b[j], u)), C = e.cam, dx = q[0] + Math.cos(q[3]) * x - C.x, dy = q[1] + y - C.y, dz = q[2] + Math.sin(q[3]) * x - C.z, cs = Math.cos(C.cabeceo), sn = Math.sin(C.cabeceo), p = -(cs * dz - sn * dy), k = p > .4 ? H / (2 * Math.tan(C.fov * Math.PI / 360) * p) : 0; return { x: W / 2 + dx * k, y: H / 2 - (cs * dy + sn * dz) * k, k }; },
+  fondo(e, w, h) { if (window.Calle && Calle.puerto.lista) Calle.puerto.dibuja(e, w, h); },
+  llano(e, c) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#4b8fd0"); g.addColorStop(.36, "#dbe9ee"); g.addColorStop(.361, "#88a854"); g.addColorStop(1, "#6f9244"); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = "#cbb7a6"; c.beginPath(); c.moveTo(0, H * .37); for (let i = 0; i <= 40; i++) c.lineTo(i / 40 * W, H * (.3 - .16 * Math.abs(Math.sin(i * 1.7 + e.rumbo * 3)))); c.lineTo(W, H * .37); c.fill(); for (const [w, col] of [[4.7, "#e9e4d8"], [4.4, "#6d6b72"]]) { c.fillStyle = col; c.beginPath(); for (let s = -2; s < 200; s += 4) { const p = this.pt(e, -w, 0, s); if (p.k) c.lineTo(p.x, p.y); } for (let s = 198; s >= -2; s -= 4) { const p = this.pt(e, w, 0, s); if (p.k) c.lineTo(p.x, p.y); } c.fill(); } for (const k of e.cosas) if (k.tipo !== "cor" && k.d - e.d < 190) { const p = this.pt(e, k.x, 0, k.d - e.d); if (p.k) caja(c, p.x - p.k, p.y - p.k * 1.4, p.k * 2, p.k * 1.4, 6, k.tipo === "vaca" ? "#8a5a3a" : "#f4f2ee"); } const p = this.pt(e, e.x, 0, 0); caja(c, p.x - p.k * .95, p.y - p.k * 2, p.k * 1.9, p.k * 1, 12, "#8d9196"); caja(c, p.x - p.k * .95, p.y - p.k * 1.1, p.k * 1.9, p.k * .95, 8, "#f2b51c"); caja(c, p.x - p.k * .75, p.y - p.k * 1.85, p.k * 1.5, p.k * .6, 6, "#1f2a34"); },
+  draw(e, c) {
+    if (!(window.Calle && Calle.puerto.lista)) this.llano(e, c); for (const k of [...e.cosas].reverse()) if (k.tipo === "cor") { const z = k.d - e.d; if (z > 95) continue; const p = this.pt(e, k.x, k.y + Math.sin(e.t * 4 + k.d) * .12, z); if (p.k > 2) { c.globalAlpha = clamp((95 - z) / 30) * (z < 0 ? .3 : 1); if (p.k > 12) luz(c, p.x, p.y, p.k * .8, "#ff8a7a", .45); corazon(c, p.x, p.y, p.k * .034); } } c.globalAlpha = 1;
+    const cv = curvatura(e.d + 34) * 1.4 + curvatura(e.d + 55); if (Math.abs(cv) > .02 && R.fase === "juego") { const s = Math.sign(cv), x = W / 2 + s * 40; c.globalAlpha = clamp(Math.abs(cv) * 22) * (.6 + .4 * Math.sin(e.t * 9)); c.lineCap = c.lineJoin = "round"; for (const [w, col] of [[15, "rgba(14,8,30,.6)"], [8, "#ffd65c"]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = 0; i < 3; i++) { const q = x + s * (i - 1.8) * 26; c.moveTo(q - s * 8, 104); c.lineTo(q + s * 8, 121); c.lineTo(q - s * 8, 138); } c.stroke(); } c.globalAlpha = 1; }
+    for (const k of [-1, 1]) { const x = k < 0 ? 104 : W - 104, on = e.vol === k; c.globalAlpha = on ? 1 : .62; c.fillStyle = on ? "#ffc873" : "rgba(14,8,30,.3)"; c.beginPath(); c.arc(x, 446, 50, 0, 7); c.fill(); c.strokeStyle = "#fff6e6"; c.lineWidth = 3; c.stroke(); c.strokeStyle = on ? "#2b2140" : "#fff"; c.lineWidth = 9; c.lineCap = c.lineJoin = "round"; c.beginPath(); c.moveTo(x - k * 9, 425); c.lineTo(x + k * 12, 446); c.lineTo(x - k * 9, 467); c.stroke(); } c.globalAlpha = 1;
+    marcador(c, "♥ " + e.cor, e.d / (FINAL - 1), "#ff8a7a", e.racha > 5 ? "Racha " + e.racha : "");
+  }
+};
+
 // ───────────── Los gatos entre las cajas ─────────────
 const DG = 45, gatos = {
   capas: "mesa", get titulo() { return "¿Dónde están " + io.gatos.naranja + " y " + io.gatos.negro + "?"; }, pista: "Se esconden en las cajas. Tócalos en cuanto asomen para hacerles mimos. Si salen los dos, mimos dobles. Los cactus, ni tocarlos.",
@@ -173,7 +208,7 @@ const DG = 45, gatos = {
 };
 
 // ───────────── Armazón ─────────────
-const J = { metro, cuadros, moto, guitarra, torre, gatos };
+const J = { metro, cuadros, moto, guitarra, torre, curvas, gatos };
 const estrellas = n => [0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="M12 2l3 6.600 7.200.8-5.400 4.900 1.500 7.100L12 17.800 5.700 21.400l1.500-7.100L1.800 9.400 9 8.600z"/></svg>`).join("");
 function start(id, opts) { io = opts; R = { id, j: J[id], e: null, fase: "intro", t: 0, cuenta: 3, fx: [], rec: opts.record || null }; monta(); $("rtT").textContent = R.j.titulo; $("rtP").textContent = R.j.pista; $("rtS").innerHTML = R.rec ? estrellas(R.rec[0]) : ""; $("rtGo").textContent = "Jugar"; $("rtGo").classList.remove("otra"); $("rtEnd").classList.toggle("hidden", !R.rec); $("reto").classList.remove("hidden"); $("rtGo").focus({ preventScroll: true }); }
 function monta() { R.e = { t: 0 }; R.j.nueva(R.e); R.t = 0; R.fx = []; }
@@ -186,5 +221,5 @@ function update(dt) {
 }
 function draw(c, w, h, elenco) { if (!R) return; W = w; H = h; c.save(); R.j.draw(R.e, c, elenco); c.restore(); for (const f of R.fx) { c.globalAlpha = clamp(f.life * 2.2); if (f.txt) texto(c, f.txt, clamp(f.x, 90, W - 90), f.y, f.px, f.c); else if (f.cora) corazon(c, f.x, f.y, .9, f.c); else { c.fillStyle = f.c; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); } } c.globalAlpha = 1; if (R.fase === "listo") texto(c, String(Math.max(1, Math.ceil(R.cuenta))), W / 2, H * .47, 130, "#ffd65c"); }
 const vivo = () => R && R.fase === "juego";
-window.Retos = { start, update, draw, toca: (x, y) => vivo() && R.j.toca(R.e, x, y), mueve: (x, y) => vivo() && R.j.mueve && R.j.mueve(R.e, x, y), suelta: () => vivo() && R.j.suelta && R.j.suelta(R.e), tecla: k => vivo() ? R.j.tecla(R.e, k) : false, get activo() { return !!R; }, get capas() { return R && R.j.capas; }, fijo: (w, h) => { W = w; H = h; return R.j.fijo(); }, fondo(w, h) { return R && R.j.fondo ? (R.j.fondo(R.e, w, h), true) : false; }, mide: (w, h) => { W = w; H = h; }, nombre: id => ({ metro: "Mensaje en el metro", cuadros: "Los cuadros", moto: "Dar una vuelta en moto", guitarra: "Tocar la guitarra", torre: "La mudanza", gatos: "Buscar a los gatos", tacos: "Comer tacos" })[id], dbg: () => R };
+window.Retos = { start, update, draw, toca: (x, y) => vivo() && R.j.toca(R.e, x, y), mueve: (x, y) => vivo() && R.j.mueve && R.j.mueve(R.e, x, y), suelta: () => vivo() && R.j.suelta && R.j.suelta(R.e), tecla: k => vivo() ? R.j.tecla(R.e, k) : false, sueltaTecla: k => vivo() && R.j.sueltaTecla && R.j.sueltaTecla(R.e, k), get activo() { return !!R; }, get capas() { return R && R.j.capas; }, fijo: (w, h) => { W = w; H = h; return R.j.fijo(); }, fondo(w, h) { return R && R.j.fondo ? (R.j.fondo(R.e, w, h), true) : false; }, mide: (w, h) => { W = w; H = h; }, nombre: id => ({ metro: "Mensaje en el metro", cuadros: "Los cuadros", moto: "Dar una vuelta en moto", guitarra: "Tocar la guitarra", torre: "La mudanza", curvas: "Conducir la furgoneta", gatos: "Buscar a los gatos", tacos: "Comer tacos" })[id], dbg: () => R };
 })();
