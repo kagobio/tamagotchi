@@ -46,7 +46,7 @@ const Puzzles = {
           c.fillStyle = b.col; c.beginPath(); c.moveTo(-22, 56); c.quadraticCurveTo(-24, 20, 0, 14); c.quadraticCurveTo(24, 20, 22, 56); c.fill(); c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-14, 28, 4, 18); c.fillStyle = "#3a2a1a"; c.beginPath(); c.arc(0, 60, 5, 0, 7); c.fill(); c.restore(); });
         // trompeta para repetir
         c.fillStyle = "#e8c86a"; c.beginPath(); c.arc(PX - 190, GROUND - 60, 17, 0, 7); c.fill(); c.fillStyle = "#6a4a1a"; c.beginPath(); c.moveTo(PX - 196, GROUND - 66); c.lineTo(PX - 186, GROUND - 60); c.lineTo(PX - 196, GROUND - 54); c.fill();
-        if (phase === "input" && !P.solved) { c.fillStyle = "rgba(255,255,255,.7)"; c.font = "12px Georgia"; c.textAlign = "center"; c.fillText("¡tu turno!", PX, GROUND - 135); }
+        if (phase === "input" && !P.solved) { c.fillStyle = "rgba(255,255,255,.7)"; c.font = "bold 20px monospace"; c.textAlign = "center"; c.fillText("¡tu turno!", PX, GROUND - 135); }
       };
     }
 

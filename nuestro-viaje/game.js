@@ -2,11 +2,15 @@
 "use strict";
 const CFG = window.CONFIG;
 const $ = id => document.getElementById(id);
-const cv = $("c"), ctx = cv.getContext("2d");
+const cv = $("c"), ctx = cv.getContext("2d", { willReadFrequently: true });
 const H = 450, GROUND = 360, WORLD = 3400;
 const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647);
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+let estilo = "pixel";
+try { estilo = localStorage.getItem("nv-estilo") || "pixel"; } catch (e) {}
+const pedido = new URLSearchParams(location.search).get("estilo"); if (pedido) estilo = pedido;
 
 // ───────────── Audio (generado, sin archivos) ─────────────
 const Audio_ = {
@@ -215,7 +219,9 @@ function update(dt) {
 
 // ───────────── Dibujo ─────────────
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight, pixel = estilo === "pixel";
+  const dpr = pixel ? 225 / h : Math.min(devicePixelRatio || 1, 2);
+  document.body.classList.toggle("pixel", pixel); $("estilo").textContent = pixel ? "Ver pintado" : "Ver pixel art";
   cv.width = w * dpr; cv.height = h * dpr; S.scale = h / H; S.W = Math.max(w / S.scale, 560); S.dpr = dpr;
   clearTimeout(resize.t); resize.t = setTimeout(() => { if (S.mode !== "intro") rebake(); }, 200);
 }
@@ -293,6 +299,7 @@ function drawGround(id) {
 }
 
 function person(x, y, dir, ph, moving, girl) {
+  if (estilo === "pixel") return Pixel.person(ctx, x, y, dir, ph, moving, girl, CFG.colores);
   const C = CFG.colores, hair = girl ? C.ellaPelo : C.elPelo, cloth = girl ? C.ellaRopa : C.elRopa;
   const sw = moving ? Math.sin(ph) : 0, bob = moving ? Math.abs(Math.cos(ph)) * 2 : Math.sin(S.t * 2) * .6, h = girl ? 50 : 54;
   ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
@@ -372,14 +379,21 @@ function render() {
   person(S.p.x, S.p.y, S.p.dir, S.p.ph, S.p.moving, false);
   for (const q of S.particles) { ctx.globalAlpha = Math.max(0, q.life); ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, 2.2, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
   ctx.restore();
-  Paint.overlay(ctx, S);
+  finish();
 }
+function finish() { if (estilo === "pixel") Pixel.quantize(cv, ctx); else Paint.overlay(ctx, S); }
 
 function drawTitleBg() {
   S.cam = (S.t * 25) % 800; Paint.drawSky(ctx, S); LIVE.estrellas(); drawGround("estrellas");
-  const bx = S.W * .5; person(bx - 24, GROUND, 1, S.t * 6, true, true); person(bx + 24, GROUND, 1, S.t * 6, true, false); Paint.overlay(ctx, S);
+  const bx = S.W * .5; person(bx - 24, GROUND, 1, S.t * 6, true, true); person(bx + 24, GROUND, 1, S.t * 6, true, false); finish();
   S.cam = 0;
 }
+
+$("estilo").onclick = () => {
+  estilo = estilo === "pixel" ? "pintado" : "pixel";
+  try { localStorage.setItem("nv-estilo", estilo); } catch (e) {}
+  resize(); clearTimeout(resize.t); rebake();
+};
 
 // ───────────── Bucle ─────────────
 let last = performance.now();

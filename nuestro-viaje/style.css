@@ -35,3 +35,9 @@ h3{font-size:24px;margin:0 0 8px;font-weight:400;font-style:italic}
 #hint{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#000a;padding:8px 16px;border-radius:999px;font-size:14px;pointer-events:none;transition:opacity .5s;white-space:nowrap}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .9s}
 #fade.on{opacity:1}
+#estilo{position:fixed;z-index:5;top:calc(10px + env(safe-area-inset-top));right:calc(60px + env(safe-area-inset-right));font:inherit;font-size:13px;color:#fff;background:#0008;border:1px solid #fff6;border-radius:999px;padding:8px 12px}
+body.pixel canvas{image-rendering:pixelated}
+body.pixel,body.pixel h1,body.pixel h2,body.pixel h3{font-family:"Courier New",monospace;font-style:normal;font-weight:700}
+body.pixel .screen{backdrop-filter:none}
+body.pixel .btn,body.pixel .card,body.pixel #estilo,body.pixel #hint{border-radius:0}
+body.pixel .card{border:4px solid #ffd9a0}
