@@ -181,26 +181,28 @@ function gate() {
   ctx.strokeStyle = "rgba(60,36,48,.35)"; ctx.lineWidth = 1.2; ctx.beginPath(); for (let i = 1; i < 9; i++) { const n = Math.PI + i * Math.PI / 9; ctx.moveTo(x + 10 + Math.cos(n) * 44, GROUND - 106 + Math.sin(n) * 44); ctx.lineTo(x + 10 + Math.cos(n) * 58, GROUND - 106 + Math.sin(n) * 58); } for (let y = 22; y < 106; y += 21) { ctx.moveTo(x - 48, GROUND - y); ctx.lineTo(x - 34, GROUND - y); ctx.moveTo(x + 54, GROUND - y); ctx.lineTo(x + 68, GROUND - y); } ctx.stroke(); rect(ctx, st, x - 56, GROUND - 7, 30, 7, 2); rect(ctx, st, x + 46, GROUND - 7, 30, 7, 2);
 }
 /** Dibuja al reparto en su propio lienzo para bañarlo con la luz de la escena. */
-function cast(draw) {
-  const k = S.k, [col, a] = SC[tema()].tint; actx.setTransform(1, 0, 0, 1, 0, 0); actx.globalCompositeOperation = "source-over"; actx.clearRect(0, 0, acv.width, acv.height); actx.setTransform(k, 0, 0, k, -S.cam * k, YO * k); draw(actx);
+function cast(draw, f = 1) {
+  const k = S.k, [col, a0] = SC[tema()].tint, a = a0 * f; actx.setTransform(1, 0, 0, 1, 0, 0); actx.globalCompositeOperation = "source-over"; actx.clearRect(0, 0, acv.width, acv.height); actx.setTransform(k, 0, 0, k, -S.cam * k, YO * k); draw(actx);
   actx.setTransform(k, 0, 0, k, 0, 0); actx.globalCompositeOperation = "source-atop"; actx.fillStyle = Art.vgrad(actx, 280, GROUND + YO + 6, Art.rgba(col, a * .6), Art.rgba(col, a * 1.5)); actx.fillRect(0, 0, S.W, H); ctx.drawImage(acv, S.cam, -YO, S.W, H);
 }
 const catY = c => c.at === 2 ? GROUND - 100 : GROUND - 46;
 function crate(x) { const { rect, vgrad } = Art; rect(ctx, "#8a5a38", x - 42, GROUND - 48, 84, 50, 1); rect(ctx, vgrad(ctx, GROUND - 46, GROUND, "#cf9c63", "#a9743f"), x - 41, GROUND - 46, 82, 47, 1); rect(ctx, "rgba(255,236,200,.45)", x - 7, GROUND - 46, 14, 47); Art.line(ctx, "rgba(74,42,24,.75)", 1.4, c => c.rect(x - 42, GROUND - 48, 84, 50)); Art.fill(ctx, "#ddb078", c => { c.moveTo(x - 42, GROUND - 48); c.lineTo(x - 58, GROUND - 33); c.lineTo(x - 40, GROUND - 30); c.lineTo(x - 30, GROUND - 48); }); Art.fill(ctx, "#ddb078", c => { c.moveTo(x + 42, GROUND - 48); c.lineTo(x + 58, GROUND - 33); c.lineTo(x + 40, GROUND - 30); c.lineTo(x + 30, GROUND - 48); }); }
 const heartPath = (c, x, y, s) => { c.beginPath(); c.moveTo(x, y + 7 * s); c.bezierCurveTo(x - 13 * s, y - 2 * s, x - 7 * s, y - 11 * s, x, y - 4 * s); c.bezierCurveTo(x + 7 * s, y - 11 * s, x + 13 * s, y - 2 * s, x, y + 7 * s); };
 function hearts() { for (const h of S.hearts) { if (h.x < S.cam - 20 || h.x > S.cam + S.W + 20 || h.pop >= 1) continue; const y = h.y + Math.sin(S.t * 3 + h.x * .02) * 3 - h.pop * 34, s = (1 + Math.sin(S.t * 5 + h.x * .03) * .07) * (1 - h.pop * .5); ctx.globalAlpha = 1 - h.pop; ctx.fillStyle = "rgba(60,12,30,.45)"; heartPath(ctx, h.x, y + 1.5, s * 1.16); ctx.fill(); ctx.fillStyle = "#ff7a6e"; heartPath(ctx, h.x, y, s); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.ellipse(h.x - 3.4 * s, y - 3.4 * s, 2 * s, 1.4 * s, -.6, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
+const soft = (x, y, w, d) => { const f = 1 - clamp((GROUND - y) / 200, 0, .65); ctx.save(); ctx.translate(x, GROUND + d); ctx.scale(1, .13); const g = ctx.createRadialGradient(0, 0, w * .15 * f, 0, 0, w * f); g.addColorStop(0, `rgba(20,10,34,${.62 * f})`); g.addColorStop(.6, `rgba(20,10,34,${.3 * f})`); g.addColorStop(1, "rgba(20,10,34,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, w, 0, 7); ctx.fill(); ctx.restore(); };
 const shadow = (x, y, w, d = 3) => { const f = 1 - clamp((GROUND - y) / 180, 0, .7); ctx.fillStyle = `rgba(24,14,40,${.26 * f})`; ctx.beginPath(); ctx.ellipse(x, GROUND + d, w * f, 5 * f, 0, 0, 7); ctx.fill(); };
 function render() {
   ctx.setTransform(S.k, 0, 0, S.k, 0, 0); if (S.mode === "title" || !S.puzzle) return title();
   const id = tema(), p = S.p, g = S.g, z = PZ[id], P = S.puzzle; Pintura.back(ctx, id, S.cam, S.W, S.t); motes(id);
-  ctx.save(); ctx.translate(-S.cam, YO); const real = Pintura.figuras;
+  ctx.save(); ctx.translate(-S.cam, YO); const F3 = window.Figuras && Figuras.ok, real = Pintura.figuras;
   ctx.save(); ctx.translate(S.gate.x, GROUND); ctx.scale(1.28, 1.28); ctx.translate(-S.gate.x, -GROUND); gate(); ctx.restore(); if (Math.abs(P.x - S.cam - S.W / 2) < S.W / 2 + 420) { ctx.save(); ctx.translate(P.x, GROUND); ctx.scale(z, z); ctx.translate(-P.x, -GROUND); P.draw(ctx, S.t); ctx.restore(); }
-  S.sprites.forEach(s => { shadow(s.x, s.y, 10); pigeon(s); }); if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
+  S.sprites.forEach(s => { shadow(s.x, s.y, 10); pigeon(s); }); if (F3) soft(p.x, p.y, S.moto ? 122 : 84, S.moto ? 24 : 3); else if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
   const dx = p.x - g.x, hold = p.dir === g.dir && dx * p.dir > 34 && dx * p.dir < 80, hand = hold ? { x: (p.x + g.x) / 2 + p.dir * 3, y: (p.y + g.y) / 2 - 47 + Math.sin(p.ph * 2) * 1.4 * p.walk } : null, base = { outfit: id, t: S.t };
   if (S.moto) { const q = p.x + p.dir * 48, y = p.y - 52, f = ctx.createLinearGradient(q, 0, q + p.dir * 230, 0); f.addColorStop(0, "rgba(255,240,190,.5)"); f.addColorStop(1, "rgba(255,240,190,0)"); ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(q, y - 4); ctx.lineTo(q + p.dir * 230, y - 22); ctx.lineTo(q + p.dir * 230, GROUND + 34); ctx.lineTo(q, y + 7); ctx.fill(); }
   hearts(); if (S.home) S.cats.forEach(c => { if (c.at < 2) { if (real) Pintura.cat(ctx, c.kind, c.x, catY(c), c.up, S.t, c.happy); else People.cat(ctx, c.old, { x: c.x, y: catY(c) + 40 * (1 - c.up), dir: -1, sit: true, t: S.t }); } }), S.cats.forEach(c => c.spots.slice(0, 2).forEach(crate));
   const walk = Math.min(1, p.walk);
-  if (real) cast(c => S.moto ? Pintura.moto(c, { x: p.x, y: p.y + 26, flip: S.flip || .01, dist: S.dist * p.dir, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Pintura.couple(c, { x: p.x, y: p.y + 2, flip: S.flip || .01, ph: p.ph, walk, run: S.run, air: !p.ground, squash: S.squash, t: S.t }));
+  if (F3) cast(c => S.moto ? Figuras.moto(c, { x: p.x, y: p.y + 26, dir: p.dir, dist: S.dist, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Figuras.couple(c, { x: p.x, y: p.y + 4, dir: p.dir, walk, run: S.run, air: !p.ground, vy: p.vy, squash: S.squash, t: S.t }), .5);
+  else if (real) cast(c => S.moto ? Pintura.moto(c, { x: p.x, y: p.y + 26, flip: S.flip || .01, dist: S.dist * p.dir, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Pintura.couple(c, { x: p.x, y: p.y + 2, flip: S.flip || .01, ph: p.ph, walk, run: S.run, air: !p.ground, squash: S.squash, t: S.t }));
   else cast(c => { if (S.moto) return People.moto(c, { ...base, x: p.x, y: p.y + 4, dir: p.dir, walk: p.walk, dist: S.dist, air: !p.ground }); People.person(c, "ella", { ...base, x: g.x, y: g.y, dir: g.dir, ph: g.ph, walk: g.walk, air: GROUND - g.y > 6, hand, hold: "near" }); People.person(c, "el", { ...base, x: p.x, y: p.y, dir: p.dir, ph: p.ph, walk: p.walk, air: !p.ground, hand, hold: "far" }); });
   S.orbs.forEach(orb);
   for (const q of S.parts) { ctx.globalAlpha = clamp(q.life * 1.6, 0, 1); ctx.fillStyle = q.c; ctx.beginPath(); if (q.heart) { const { x, y } = q; ctx.moveTo(x, y + 5); ctx.bezierCurveTo(x - 9, y - 1, x - 5, y - 8, x, y - 3); ctx.bezierCurveTo(x + 5, y - 8, x + 9, y - 1, x, y + 5); } else ctx.arc(q.x, q.y, 1.9, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; ctx.restore();
@@ -213,7 +215,7 @@ function title() { S.cam = 0; Pintura.cover(ctx, img.retrato || img.madrid, S.W,
 $("tTitle").textContent = CFG.titulo; $("tSub").textContent = CFG.subtitulo; if (save.found.length || save.chap) show("btnContinue");
 const q = new URLSearchParams(location.search);
 if (q.has("cap")) { const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }
-window.__nv = S; Pintura.ready.then(start); function start() { let last = performance.now(), failed = "";
+window.__nv = S; Promise.all([Pintura.ready, window.Figuras && Figuras.ready]).then(start); function start() { let last = performance.now(), failed = "";
 (function loop(now) { const dt = clamp((now - last) / 1000, 0, .05); last = now; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

@@ -1,0 +1,144 @@
+/* Personajes 3D con esqueleto y movimiento capturado. Se dibujan en un lienzo WebGL
+   transparente y de ahí pasan al juego, detrás o delante de lo que toque.
+   Compilar:  npx esbuild fuente/figuras3d.js --bundle --minify --format=iife --outfile=figuras3d.js */
+import { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Group, Bone, Skeleton, SkinnedMesh, Mesh, BufferGeometry, BufferAttribute, MeshStandardMaterial, MeshPhysicalMaterial, Texture, SRGBColorSpace, Vector3, Quaternion, Matrix4, Color, DoubleSide, TorusGeometry, CylinderGeometry, SphereGeometry, BoxGeometry, TubeGeometry, CatmullRomCurve3, LatheGeometry, Vector2, ExtrudeGeometry, Shape } from "three";
+
+const CM = 1.26, TAU = Math.PI * 2; // unidades del juego por centímetro
+const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3 - 2 * t);
+const v = (x, y, z) => new Vector3(x, y, z), A = v(), B = v(), C = v(), D = v(), E = v(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion();
+let R, scene, cam, him, her, bike, ready = false;
+
+// ───────────── Carga ─────────────
+function bytes() { const s = atob(window.MODELO3D.b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+const image = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
+const tex = (im, color = true) => { const t = new Texture(im); if (color) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = 1000; t.needsUpdate = true; return t; };
+function geometry(m, buf) {
+  const g = new BufferGeometry(), p = new Int16Array(buf, m.p, m.n * 3), f = new Float32Array(m.n * 3); for (let i = 0; i < f.length; i++) f[i] = p[i] / 150;
+  g.setAttribute("position", new BufferAttribute(f, 3)); g.setAttribute("normal", new BufferAttribute(new Int8Array(buf, m.nn, m.n * 3), 3, true)); g.setIndex(new BufferAttribute(new Uint16Array(buf, m.ix, m.i), 1));
+  if (m.uv !== undefined) { const u = new Int16Array(buf, m.uv, m.n * 2), o = new Float32Array(m.n * 2); for (let i = 0; i < o.length; i++) o[i] = u[i] / 8000; g.setAttribute("uv", new BufferAttribute(o, 2)); }
+  if (m.si !== undefined) { g.setAttribute("skinIndex", new BufferAttribute(new Uint8Array(buf, m.si, m.n * 4), 4)); g.setAttribute("skinWeight", new BufferAttribute(new Uint8Array(buf, m.sw, m.n * 4), 4, true)); }
+  if (m.c !== undefined) { const c = new Uint8Array(buf, m.c, m.n * 3), o = new Float32Array(m.n * 3); for (let i = 0; i < o.length; i++) o[i] = c[i] / 255 / 12; g.setAttribute("color", new BufferAttribute(o, 3)); }
+  return g;
+}
+function person(who, def, buf, T) {
+  const o = new Group(), bones = def.bones.map(d => { const b = new Bone(); b.name = d[0]; b.position.set(d[2], d[3], d[4]); b.quaternion.set(d[5], d[6], d[7], d[8]); b.scale.set(d[9], d[10], d[11]); return b; });
+  def.bones.forEach((d, i) => (d[1] < 0 ? o : bones[d[1]]).add(bones[i])); o.updateMatrixWorld(true);
+  const N = who === "him" ? "el" : "ella", gold = who === "him" ? 0xdfe2e8 : 0xeab84e;
+  const mats = { head: new MeshStandardMaterial({ map: T[N + "-cara"], roughness: .74 }), body: new MeshStandardMaterial({ map: T[N + "-ropa"], normalMap: T[N + "-tela"], roughness: .92, side: DoubleSide }), fine: new MeshStandardMaterial({ map: T[N + "-pelo"], alphaTest: .35, side: DoubleSide, roughness: 1 }), rizos: new MeshStandardMaterial({ vertexColors: true, roughness: .7, side: DoubleSide }), aro: new MeshStandardMaterial({ color: gold, metalness: .5, roughness: .3 }) };
+  mats.bota = new MeshStandardMaterial({ vertexColors: true, roughness: .36, side: DoubleSide }); mats.bota.color.setScalar(12); mats.melena = new MeshStandardMaterial({ vertexColors: true, roughness: .55, side: DoubleSide });
+  def.mesh.forEach(m => { const s = new SkinnedMesh(geometry(m, buf), mats[m.m]), f = new Float32Array(buf, m.inv, bones.length * 16); s.frustumCulled = false; o.add(s); s.bind(new Skeleton(bones, bones.map((_, i) => new Matrix4().fromArray(f, i * 16))), new Matrix4()); });
+  const map = {}; bones.forEach(b => map[b.name.replace("Bip01_", "")] = b); const hd = map.Head, inv = hd.matrixWorld.clone().invert(), hair = [];
+  def.stick.forEach(m => { const s = new Mesh(geometry(m, buf), mats[m.m]); s.frustumCulled = false; hd.add(s); if (m.m === "rizos") hair.push(s); });
+  const clips = {}; for (const k of ["idle", "mira", "walk", "run", "sit", "baile"]) { const c = window.MODELO3D.h.clips[who + "_" + k]; clips[k] = { d: c.d, n: c.n, stride: c.stride, root: new Float32Array(buf, c.root, c.n * 3), tr: c.tr.map(t => [map[t[0].replace("Bip01_", "")], t[1], new Int16Array(buf, t[2], t[1] * 4)]) }; }
+  scene.add(o); return { o, b: map, bones, clips, hair, hd, inv, rest: bones.map(b => b.quaternion.clone()), w: { idle: 1, mira: 0, walk: 0, run: 0, sit: 0, baile: 0 }, ph: who === "him" ? 0 : .06, t: who === "him" ? 0 : 4, yaw: .7, ox: 0, oz: 0 };
+}
+
+// ───────────── Animación ─────────────
+/** Mezcla varios movimientos capturados según su peso. ph: fase de la zancada, t: reloj. */
+function pose(P, still) {
+  let acc = 0; const root = P.root || (P.root = v()); root.set(0, 0, 0);
+  for (const k in P.w) {
+    const w = P.w[k]; if (w < .004) continue; const c = P.clips[k], u = k === "walk" || k === "run" ? (P.ph % 1 + 1) % 1 : ((k === "mira" || k === "baile" ? P.t0 || 0 : P.t) / c.d) % 1, f = u * (c.n - 1), i = Math.min(c.n - 2, f | 0), a = f - i; acc += w; const mix = w / acc;
+    for (const [bone, n, d] of c.tr) {
+      const s = 1 / 32767, x = n > 1 ? i * 4 : 0; q1.set(d[x] * s, d[x + 1] * s, d[x + 2] * s, d[x + 3] * s); if (n > 1) { q2.set(d[x + 4] * s, d[x + 5] * s, d[x + 6] * s, d[x + 7] * s); q1.slerp(q2, a); } q1.normalize();
+      if (mix > .999) bone.quaternion.copy(q1); else bone.quaternion.slerp(q1, mix);
+    }
+    const r = c.root, j = i * 3; root.x += w * lerp(r[j], r[j + 3], a); root.y += w * lerp(r[j + 1], r[j + 4], a); root.z += w * lerp(r[j + 2], r[j + 5], a);
+  }
+  root.multiplyScalar(1 / (acc || 1)); P.b.Bip01.position.copy(root);
+}
+/** Gira un hueso en coordenadas del mundo. */
+function spin(bone, q) { bone.parent.getWorldQuaternion(q2); q3.copy(q2).invert().multiply(q).multiply(q2); bone.quaternion.premultiply(q3); bone.updateMatrixWorld(true); }
+const at = (b, o = v()) => o.setFromMatrixPosition(b.matrixWorld);
+/** Cinemática inversa de dos huesos: lleva la mano o el pie a un punto. */
+function reach(up, low, end, target, pole, k = 1) {
+  if (k < .01) return; at(up, A); at(low, B); at(end, C); D.copy(C).lerp(target, k); const a = A.distanceTo(B), b = B.distanceTo(C), dir = E.copy(D).sub(A), d = clamp(dir.length(), Math.abs(a - b) + .5, a + b - .3); dir.normalize(); const T = A.clone().addScaledVector(dir, d);
+  const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), cur = B.clone().sub(A); cur.addScaledVector(dir, -cur.dot(dir)); const pl = pole.clone(); pl.addScaledVector(dir, -pl.dot(dir)).normalize(); if (cur.lengthSq() > .01) cur.normalize().lerp(pl, k).normalize(); else cur.copy(pl);
+  const el = A.clone().addScaledVector(dir, ca * a).addScaledVector(cur, Math.sqrt(1 - ca * ca) * a);
+  spin(up, q1.setFromUnitVectors(B.clone().sub(A).normalize(), el.clone().sub(A).normalize())); at(low, B); at(end, C); spin(low, q1.setFromUnitVectors(C.clone().sub(B).normalize(), T.sub(B).normalize()));
+}
+const axis = (bone, ax, ang) => spin(bone, q1.setFromAxisAngle(ax, ang));
+const arm = (P, s, t, pole, k) => reach(P.b[s + "_UpperArm"], P.b[s + "_Forearm"], P.b[s + "_Hand"], t, pole, k), leg = (P, s, t, pole, k) => reach(P.b[s + "_Thigh"], P.b[s + "_Calf"], P.b[s + "_Foot"], t, pole, k);
+const ease = (o, k, to, s) => { o[k] = lerp(o[k], to, s); };
+
+// ───────────── Moto ─────────────
+function buildBike() {
+  const g = new Group(), std = (color, roughness = .5, metalness = 0, o) => new MeshStandardMaterial({ color, roughness, metalness, ...o }), red = new MeshPhysicalMaterial({ color: 0xb01c18, roughness: .3, clearcoat: 1, clearcoatRoughness: .12 }), black = std(0x17171b, .7), rubber = std(0x141416, .95), chrome = std(0xd5d9e0, .22, .65), steel = std(0x5c606a, .45, .5), seat = std(0x2a1d18, .85), cream = std(0xf0e6d2, .4);
+  const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, par = g) => { const o = new Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); par.add(o); return o; };
+  const tube = (pts, r, m, n = 24) => add(new TubeGeometry(new CatmullRomCurve3(pts.map(p => v(...p))), n, r, 8), m); // eje z = adelante
+  const wheels = [-69, 71].map(z => { const w = new Group(); w.position.set(0, 31, z); g.add(w); add(new TorusGeometry(26.5, 5.2, 12, 40), rubber, 0, 0, 0, 0, Math.PI / 2, 0, w); add(new TorusGeometry(21.5, 1.6, 8, 40), chrome, 0, 0, 0, 0, Math.PI / 2, 0, w); add(new CylinderGeometry(4.5, 4.5, 12, 16), steel, 0, 0, 0, 0, 0, Math.PI / 2, w); add(new CylinderGeometry(11, 11, .8, 28), steel, 5, 0, 0, 0, 0, Math.PI / 2, w); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; add(new CylinderGeometry(.28, .28, 18, 5), chrome, (i % 2 ? 2 : -2), Math.cos(a) * 12.5, Math.sin(a) * 12.5, a, 0, (i % 2 ? .1 : -.1), w); } return w; });
+  for (const s of [-1, 1]) { tube([[s * 7, 31, 71], [s * 7, 62, 57], [s * 7, 96, 42]], 2.1, chrome); tube([[s * 7, 31, -69], [s * 8, 36, -40], [s * 8, 42, -14]], 2, black); tube([[s * 9, 38, -60], [s * 10, 62, -46], [s * 9, 74, -40]], 1.5, chrome); add(new CylinderGeometry(3, 3, 20, 14), red, s * 9.7, 55, -51, -.5); tube([[s * 9, 84, 36], [s * 10, 52, 30], [s * 10, 24, 14], [s * 9, 24, -18], [s * 8, 50, -30], [s * 9, 74, -62]], 1.9, black, 40); tube([[s * 5, 48, 22], [s * 11, 38, 30], [s * 13, 22, 16], [s * 13, 21, -18], [s * 14, 26, -46]], 2.2, chrome, 36); add(new CylinderGeometry(4.4, 3.4, 42, 18), chrome, s * 14.5, 31, -62, -Math.PI / 2 + .14); add(new CylinderGeometry(1.5, 1.5, 11, 10), black, s * 17, 27, 12, 0, 0, Math.PI / 2); add(new CylinderGeometry(1.5, 1.5, 10, 10), black, s * 16, 34, -32, 0, 0, Math.PI / 2); }
+  add(new BoxGeometry(20, 19, 34), steel, 0, 34, 2); add(new CylinderGeometry(9, 9, 25, 24), steel, 0, 34, -5, 0, 0, Math.PI / 2); add(new CylinderGeometry(6.5, 6.5, 26.5, 24), chrome, 0, 33, 11, 0, 0, Math.PI / 2); for (let i = 0; i < 7; i++) add(new BoxGeometry(18 - i * .4, 1.1, 21), i % 2 ? steel : chrome, 0, 46 + i * 2.7, 10, -.22);
+  const tank = add(new SphereGeometry(1, 40, 28), red, 0, 80, 17, .1); tank.scale.set(13.5, 13, 27); add(new CylinderGeometry(3, 3, 2, 18), chrome, 0, 92.6, 22, .12); for (const s of [-1, 1]) { const b = add(new SphereGeometry(1, 20, 14), cream, s * 9.3, 80, 18, .1); b.scale.set(4.9, 3.4, 13); }
+  const st = add(new SphereGeometry(1, 36, 20), seat, 0, 77.5, -32, -.02); st.scale.set(13.5, 6.6, 42); const bk = add(new SphereGeometry(1, 30, 18), red, 0, 73, -64, .1); bk.scale.set(10, 6, 18); add(new BoxGeometry(12, 5, 3), new MeshStandardMaterial({ color: 0xff3a2c, emissive: 0xff2412, emissiveIntensity: .9 }), 0, 72, -82); add(new BoxGeometry(22, 14, 22), black, 0, 60, -16);
+  const fender = (z, a, len) => add(new TorusGeometry(34, 4.6, 8, 28, len), red, 0, 31, z, a, Math.PI / 2, 0).scale.set(1, 1, 1.25); fender(71, 0, 1.75); g.children[g.children.length - 1].rotation.set(0, Math.PI / 2, 0); g.children[g.children.length - 1].rotateZ(.75); fender(-69, 0, 1.7); g.children[g.children.length - 1].rotation.set(0, Math.PI / 2, 0); g.children[g.children.length - 1].rotateZ(.65);
+  add(new CylinderGeometry(9.5, 6, 11, 28), chrome, 0, 88, 55, Math.PI / 2); add(new SphereGeometry(8.8, 24, 14, 0, TAU, 0, 1.1), new MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe7a0, emissiveIntensity: 1.1 }), 0, 88, 55.4, Math.PI / 2); for (const s of [-1, 1]) add(new CylinderGeometry(4, 4, 4, 20), black, s * 5, 101, 45, -.7);
+  tube([[-34, 104, 26], [-24, 105, 33], [-8, 98, 42], [8, 98, 42], [24, 105, 33], [34, 104, 26]], 1.4, chrome, 40); for (const s of [-1, 1]) { add(new CylinderGeometry(2, 2, 13, 12), rubber, s * 31, 104.3, 28.5, Math.PI / 2, 0, 0).rotation.set(0, s * .62, Math.PI / 2); tube([[s * 26, 105, 32], [s * 30, 117, 33], [s * 33, 121, 32]], .7, chrome); const m = add(new SphereGeometry(5.6, 20, 12), chrome, s * 34, 123, 31); m.scale.z = .3; }
+  g.traverse(o => o.frustumCulled = false); scene.add(g); return { g, wheels };
+}
+/** Casco abierto, sujeto a la cabeza. */
+function helmet(P, color, band, r) {
+  const h = new Group(), m = new MeshPhysicalMaterial({ color, roughness: .28, clearcoat: 1, clearcoatRoughness: .1, side: DoubleSide }), b = new MeshStandardMaterial({ color: band, roughness: .4, side: DoubleSide }), rim = new MeshStandardMaterial({ color: 0x1b1b20, roughness: .8 }), open = 1.02;
+  const top = new Mesh(new SphereGeometry(1, 40, 16, 0, TAU, 0, 1.16), m), low = new Mesh(new SphereGeometry(1, 40, 12, Math.PI / 2 + open, TAU - open * 2, 1.16, .98), m), st = new Mesh(new SphereGeometry(1.012, 40, 3, 0, TAU, .98, .1), b); h.add(top, low, st);
+  const edge = []; for (let i = 0; i <= 10; i++) { const t = 2.14 - .98 * i / 10; edge.push(v(Math.sin(open) * Math.sin(t), Math.cos(t), Math.cos(open) * Math.sin(t))); } for (let i = 1; i <= 16; i++) { const a = open - open * 2 * i / 16; edge.push(v(Math.sin(a) * Math.sin(1.16), Math.cos(1.16), Math.cos(a) * Math.sin(1.16))); } for (let i = 1; i <= 10; i++) { const t = 1.16 + .98 * i / 10; edge.push(v(-Math.sin(open) * Math.sin(t), Math.cos(t), Math.cos(open) * Math.sin(t))); } h.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(edge), 60, .035, 6), rim));
+  const w = new Group(); w.add(h); h.scale.set(r[0], r[1], r[2]); h.position.set(r[3], r[4], r[5]); w.applyMatrix4(P.inv); w.traverse(o => o.frustumCulled = false); P.hd.add(w); w.visible = false; P.helmet = w;
+}
+
+// ───────────── Dibujo ─────────────
+const FOV = 16; let last = 0, fino = 1, media = 16, calma = 0;
+/** Encaja el lienzo WebGL en una ventana del juego de w×h unidades centrada en x, con el suelo a `base` del borde inferior. */
+function blit(c, x, y, w, h, base) {
+  const k = c.getTransform().d * fino, W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k)), cv = R.domElement; if (cv.width !== W || cv.height !== H) R.setSize(W, H, false);
+  const hc = h / CM, d = hc / 2 / Math.tan(FOV * Math.PI / 360), cy = hc / 2 - base / CM; cam.aspect = w / h; cam.near = 100; cam.far = d + 600; cam.position.set(0, cy + 26, d); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix(); R.render(scene, cam); c.drawImage(cv, x - w / 2, y - h + base, w, h);
+}
+/** Reloj de la animación. Si el móvil va justo, baja la nitidez de las figuras antes que la fluidez. */
+const tick = t => { const dt = clamp(t - last, 0, .1); last = t; if (dt > 0) { media = lerp(media, dt * 1000, .04); calma += dt; if (calma > 1.5 && media > 23 && fino > .56) { fino = Math.max(.55, fino - .15); calma = 0; } } return dt; };
+function look(P, yaw, pitch, k) { if (k < .02) return; axis(P.b.Neck, v(0, 1, 0), yaw * .4 * k); axis(P.hd, v(0, 1, 0), yaw * .6 * k); const a = v(Math.cos(P.o.rotation.y), 0, -Math.sin(P.o.rotation.y)); axis(P.hd, a, pitch * k); }
+let air = 0, crouch = 0, quiet = 0, hold = 0, lastX = null, side = 1, still = 0;
+/** p: x, y, suelo, dir, walk 0..1, run 0..1, air, vy, squash, t */
+function couple(c, p) {
+  const dt = tick(p.t), S = Math.min(1, dt * 7), dx = lastX === null || Math.abs(p.x - lastX) > 90 ? 0 : p.x - lastX; lastX = p.x; bike.g.visible = false;
+  air = lerp(air, p.air ? 1 : 0, Math.min(1, dt * 14)); crouch = lerp(crouch, Math.max(0, p.squash || 0), Math.min(1, dt * 22)); quiet = p.walk < .06 && !p.air ? quiet + dt : 0; still = lerp(still, p.walk < .15 ? 1 : 0, Math.min(1, dt * 5)); side = lerp(side, p.dir, Math.min(1, dt * 6.5));
+  const run = p.run * p.walk, party = quiet > 11 && quiet % 24 > 11 && quiet % 24 < 19, gaze = quiet > 4 && !party && quiet % 9 > 4.4;
+  for (const P of [him, her]) {
+    const me = P === him, w = P.w; if (P.helmet) P.helmet.visible = false; P.hair.forEach(h => h.visible = true);
+    const go = clamp(p.walk * 1.15, 0, 1), J = Math.min(1, dt * 9); ease(w, "walk", go * (1 - run), J); ease(w, "run", Math.max(go * run, air * .9), J); ease(w, "baile", party ? 1 : 0, Math.min(1, dt * 3)); ease(w, "mira", gaze ? 1 : 0, Math.min(1, dt * 2.5)); w.idle = Math.max(.001, 1 - w.walk - w.run - w.baile - w.mira); w.sit = 0;
+    P.t += dt; P.t0 = party || gaze ? (P.t0 || 0) + dt : w.baile + w.mira < .02 ? 0 : (P.t0 || 0) + dt; const stride = lerp(P.clips.walk.stride, P.clips.run.stride, w.run / Math.max(.001, w.walk + w.run)); if (!p.air) P.ph += Math.abs(dx) / CM / stride; else P.ph = lerp(P.ph, Math.round(P.ph - .3) + .3, dt * 8);
+    pose(P); const to = p.dir * lerp(me ? .62 : .5, me ? 1.32 : 1.25, 1 - still); P.yaw = lerp(P.yaw, to, Math.min(1, dt * 9)); P.o.rotation.set(0, P.yaw, 0);
+    P.o.position.set((me ? -1 : 1) * side * lerp(27, 21, still) - side * 0, 0, me ? -17 : 17); P.o.updateMatrixWorld(true);
+    if (crouch > .02) { const feet = ["L", "R"].map(s => at(P.b[s + "_Foot"])); P.b.Bip01.position.y -= crouch * 17; P.o.updateMatrixWorld(true); const f = v(Math.sin(P.yaw), .1, Math.cos(P.yaw)); ["L", "R"].forEach((s, i) => leg(P, s, feet[i], f, 1)); axis(P.b.Spine1, v(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), crouch * .35); }
+    if (air > .02) { const u = clamp((p.vy || 0) / -690, -1, 1), rt = v(Math.cos(P.yaw), 0, -Math.sin(P.yaw)); axis(P.b.Spine1, rt, air * (.1 - .12 * u)); for (const s of ["L", "R"]) { axis(P.b[s + "_UpperArm"], rt, -air * (.35 + .35 * u)); axis(P.b[s + "_Calf"], rt, air * (.3 - .25 * u)); } }
+  }
+  // se miran de vez en cuando
+  const g = clamp(Math.sin(p.t * .55) * 3 - 1.1, 0, 1) * (1 - her.w.baile) * (1 - air); look(her, -side * lerp(.75, .95, still), -.1, g); look(him, side * lerp(.2, .5, still), .1, clamp(Math.sin(p.t * .55 - .5) * 3 - 1.1, 0, 1) * (1 - her.w.baile));
+  // de la mano: ella delante, él un paso por detrás
+  hold = lerp(hold, p.air || run > .35 || party || Math.abs(side) < .75 ? 0 : 1, Math.min(1, dt * 5)); if (hold > .02) {
+    const hs = p.dir > 0 ? ["R", "L"] : ["L", "R"], a = him.b[(p.dir > 0 ? "L" : "R") + "_Hand"], b = her.b[(p.dir > 0 ? "R" : "L") + "_Hand"], m = at(a).add(at(b)).multiplyScalar(.5); m.y = lerp(m.y, 84, .6); m.x = lerp(m.x, 0, .6); m.z = lerp(m.z, 0, .5); const sw = Math.sin(her.ph * TAU) * 3 * (1 - still); m.x += sw; const back = v(-p.dir * .8, -.5, .1), k = smooth(clamp(hold, 0, 1));
+    arm(him, p.dir > 0 ? "L" : "R", m.clone().add(v(-p.dir * 4.5, 4, -2)), back, k); arm(her, p.dir > 0 ? "R" : "L", m.clone().add(v(p.dir * 4.5, 4, 2)), back, k);
+  }
+  blit(c, p.x, p.y, 380, 296, 24);
+}
+let by = 1.3, spinA = 0;
+/** p: x, y, dir, dist, walk, t, lift */
+function moto(c, p) {
+  const dt = tick(p.t); lastX = null; bike.g.visible = true; by = lerp(by, p.dir * 1.3, Math.min(1, dt * 7)); air = lerp(air, p.lift || 0, Math.min(1, dt * 9)); spinA += dt * p.walk * 12; const jig = Math.sin(p.dist * .09) * .7 * p.walk;
+  const G = bike.g; G.rotation.set(0, by, 0); G.position.set(0, jig, 0); if (air > .01) G.rotateX(-air * .1); G.updateMatrixWorld(true); bike.wheels.forEach(w => w.rotation.x = Math.abs(p.dist) / CM / 31); const L = (x, y, z) => G.localToWorld(v(x, y, z)), fw = v(0, 0, 1).applyQuaternion(G.quaternion), rt = v(1, 0, 0).applyQuaternion(G.quaternion);
+  for (const P of [him, her]) {
+    const me = P === him; for (const k in P.w) P.w[k] = k === "sit" ? 1 : 0; P.t += dt; pose(P); P.o.rotation.copy(G.rotation); P.o.position.set(0, 0, 0); P.o.updateMatrixWorld(true);
+    const hip = at(P.b.Pelvis), s = L(0, me ? 93 : 95, me ? -13 : -42); P.o.position.add(s.sub(hip)); P.o.updateMatrixWorld(true); const lean = me ? .2 : .13; axis(P.b.Spine, rt, lean + p.walk * .05); axis(P.b.Neck, rt, -lean * .8);
+    for (const [S, x] of [["L", 1], ["R", -1]]) { leg(P, S, L(x * 17, me ? 34 : 41, me ? 6 : -38), fw.clone().addScaledVector(rt, x * .35).add(v(0, .5, 0)), 1); at(P.b[S + "_Foot"], A); }
+    P.helmet.visible = true; P.hair.forEach(h => h.visible = !me);
+  }
+  for (const [S, x] of [["L", 1], ["R", -1]]) { arm(him, S, L(x * 31, 108, 23), v(0, -.6, 0).addScaledVector(rt, x).addScaledVector(fw, -.3), 1); const w = at(him.b.Spine).addScaledVector(fw, 15).addScaledVector(rt, x * 5); w.y += 7; arm(her, S, w, v(0, -.5, 0).addScaledVector(rt, x), 1); }
+  look(her, -Math.sign(p.dir) * .5, 0, clamp(Math.sin(p.t * .5) * 3 - 1.6, 0, 1));
+  blit(c, p.x, p.y, 380, 300, 18);
+}
+
+async function init() {
+  if (!window.MODELO3D) return false; const F = ["el-cara", "el-ropa", "el-pelo", "ella-cara", "ella-ropa", "ella-pelo"], ims = await Promise.all([...F.map(f => image(`personajes/${f}.webp`)), image("telas/el-tela.webp"), image("telas/ella-tela.webp")]); if (ims.some(i => !i)) return false;
+  R = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" }); R.setPixelRatio(1); R.setClearColor(0, 0); R.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); ready = false; }); R.domElement.addEventListener("webglcontextrestored", () => { ready = true; });
+  scene = new Scene(); cam = new PerspectiveCamera(FOV, 1, 1, 3000); scene.add(new HemisphereLight(0xfff6ec, 0x9a8a86, 2.5)); const key = new DirectionalLight(0xffeacb, 2.1); key.position.set(150, 240, 260); scene.add(key); const rim = new DirectionalLight(0xffd2a0, 1.5); rim.position.set(-220, 180, -200); scene.add(rim);
+  const T = {}; F.forEach((f, i) => T[f] = tex(ims[i])); T["el-tela"] = tex(ims[6], false); T["ella-tela"] = tex(ims[7], false); const buf = bytes(), H = window.MODELO3D.h.ch; him = person("him", H.him, buf, T); her = person("her", H.her, buf, T); window.MODELO3D.b = ""; bike = buildBike();
+  helmet(him, 0xb01c18, 0xf3e7d3, [13, 15.6, 15.4, 0, 168, 2.8]); helmet(her, 0xf3e7d3, 0xb01c18, [12.2, 13.9, 14.6, 0, 160.5, -3.2]); bike.g.visible = false; R.compile(scene, cam); ready = true; return true;
+}
+window.Figuras = { ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple, moto, get ok() { return ready; }, get nitidez() { return fino; } };
