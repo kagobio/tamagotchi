@@ -84,9 +84,9 @@ const alto = it => Math.max(-28, it.m ? it.ay : it.my + (it.ty || 0)), ancla = i
 /** Avisos: un punto que late sobre lo que se puede tocar, con su nombre al acercarse. */
 function avisos(c, cam, W, px) {
   let near = null; for (const it of L) if (it.a > .4 && (!near || Math.abs(it.x - px) < Math.abs(near.x - px))) near = it;
-  for (const it of L) { if (it.a < .02 || !visible(ancla(it), 300, cam, W)) continue; const x = ancla(it), y = alto(it) + Math.sin(T * 2.4) * 4, u = (T * .8) % 1; c.globalAlpha = it.a * (it.on > .3 ? .35 : 1); // un rombo de luz que late; al acercarse, su nombre
-    if (!it.hecho) { c.strokeStyle = `rgba(255,230,170,${(1 - u) * .95})`; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, 9 + u * 26, 0, 7); c.stroke(); } const k = it.hecho ? 8 : 11; c.beginPath(); c.moveTo(x, y - k * 1.3); c.lineTo(x + k, y); c.lineTo(x, y + k * 1.3); c.lineTo(x - k, y); c.closePath(); c.lineJoin = "round"; c.strokeStyle = "rgba(14,8,30,.7)"; c.lineWidth = 7; c.stroke(); c.strokeStyle = "#fff"; c.lineWidth = 3; c.stroke(); c.fillStyle = it.hecho ? "rgba(14,8,30,.55)" : "#ffc873"; c.fill();
-    if (it === near) Art.rotulo(c, it.label, x, y + 38, 24, "#fff6e6"); c.globalAlpha = 1; }
+  for (const it of L) { if (it.a < .02 || !visible(ancla(it), 300, cam, W)) continue; const x = ancla(it), y = alto(it) + Math.sin(T * 2.4) * 4, u = (T * .8) % 1; c.globalAlpha = it.a * (it.on > .3 ? .35 : 1); // un punto que late; al acercarse, su nombre
+    if (!it.hecho) { c.strokeStyle = `rgba(255,255,255,${(1 - u) * .95})`; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 9 + u * 24, 0, 7); c.stroke(); } const k = it.hecho ? 6 : 10; c.fillStyle = "rgba(14,10,24,.35)"; c.beginPath(); c.arc(x, y + 2, k + 3, 0, 7); c.fill(); c.fillStyle = "#fdfcfa"; c.beginPath(); c.arc(x, y, k + 2, 0, 7); c.fill(); if (!it.hecho) { c.fillStyle = "#e8402f"; c.beginPath(); c.arc(x, y, k * .55, 0, 7); c.fill(); }
+    if (it === near) Art.rotulo(c, it.label, x, y + 42, 24); c.globalAlpha = 1; }
 }
 function usa(it) { if (it.t < .8) return true; it.t = 0; it.tap(it); if (!it.tarde) halla(it); return true; }
 function halla(it) { if (!it.hecho) { it.hecho = true; io.hallazgo(it, ancla(it), alto(it)); } }

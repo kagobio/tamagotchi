@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nuestro Viaje</title>
 <meta name="claude:search" content="Juego de aventura por lugares recreados en 3D, con once minijuegos. Una pareja recorre nueve capítulos de su historia: paseos por Madrid, la primera cita en Tribunal, la moto al anochecer, el desayuno en Prosperidad, Granada con la Alhambra, Legazpi con Matadero, un viaje a los Dolomitas en furgoneta, una boda y su casa, donde esperan dos gatos. En cada uno hay juegos y se recogen recuerdos.">
-<meta name="theme-color" content="#0b1030">
+<meta name="theme-color" content="#fdfcfa">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -44,8 +44,8 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
   <footer><p id="chatNote"></p><button id="chatOk" class="btn">Seguir</button></footer>
 </div></div>
 
-<div id="card" class="screen dim hidden"><div class="card" role="dialog" aria-labelledby="cardTitle">
-  <img id="cardImg" alt="" class="hidden"><p id="cardDate"></p><h3 id="cardTitle"></h3><p id="cardText"></p><button id="cardOk" class="btn">Guardar recuerdo</button>
+<div id="card" class="screen dim hidden"><img id="cardImg" alt="" class="hidden"><div class="card" role="dialog" aria-labelledby="cardTitle">
+  <p id="cardDate"></p><h3 id="cardTitle"></h3><p id="cardText"></p><button id="cardOk" class="btn">Guardar</button>
 </div></div>
 
 <div id="takos" class="screen dim hidden"><div class="card" role="dialog" aria-labelledby="tkT"><h3 id="tkT"></h3><p id="tkP"></p><div class="row"><button id="tkGo" class="btn"></button><button id="tkEnd" class="btn line hidden">Seguir el viaje</button></div></div></div>
@@ -59,7 +59,7 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
 </div></div>
 
 <div id="regalo" class="screen dim hidden"><button id="caja3" aria-label="Abrir el regalo"><svg viewBox="0 0 240 160" aria-hidden="true"><defs><linearGradient id="sbA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6e2"/><stop offset="1" stop-color="#f0d9b4"/></linearGradient><linearGradient id="sbB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f3dfbf"/></linearGradient></defs><rect x="4" y="6" width="232" height="148" rx="10" fill="url(#sbA)"/><path d="M8 150 98 78M232 150 142 78" stroke="#d9bd92" stroke-width="2"/><path d="M6 12Q8 6 16 6h208q8 0 10 6l-104 82q-10 8-20 0z" fill="url(#sbB)" stroke="#dcc198" stroke-width="2"/><circle cx="120" cy="88" r="23" fill="#b3283f"/><circle cx="120" cy="88" r="17" fill="none" stroke="#8d1a30" stroke-width="2"/><path d="M120 99c-13-8-13-18-6-19 3 0 5 2 6 4 1-2 3-4 6-4 7 1 7 11-6 19z" fill="#ffd9c9"/></svg><i class="tapa"></i><i class="cuerpo"></i><span>Ábrelo</span></button>
-<div class="card" role="dialog" aria-labelledby="rgT"><h3 id="rgT"></h3><div id="rgM"></div><p id="rgP"></p><button id="rgOk" class="btn">Seguir paseando</button></div></div>
+<div class="card" role="dialog" aria-labelledby="rgT"><h3 id="rgT"></h3><div id="rgM"></div><p id="rgP"></p><button id="rgOk" class="btn line">Seguir paseando</button></div></div>
 
 <div id="rotate"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="8" width="22" height="40" rx="4"/><path d="M10 44c2 8 9 13 18 13M10 44l-5 5M10 44l6 4"/></svg><p>Gira el móvil para jugar</p></div>
 <div id="fade"></div>

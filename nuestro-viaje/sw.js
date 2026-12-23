@@ -1,7 +1,7 @@
-const CACHE = "nuestro-viaje-v19";
+const CACHE = "nuestro-viaje-v20";
 const TEMAS = ["madrid", "tribunal", "moto", "prosperidad", "granada", "legazpi", "dolomitas", "boda", "casa"], ESCENAS = [...TEMAS, "ruta", "puerto"].map(t => `escenas/${t}.js`);
 const ASSETS = ["./", "index.html", "style.css", "config.js", "art.js", "people.js", "pintura.js", "figuras3d.js", "retos.js", "escena.js", "lugares.js", "takos.js", "game.js", "manifest.webmanifest",
-  "fonts/young-serif.woff2", "fonts/nunito.woff2", "fonts/caveat.woff2", "pintura/madrid.webp", "pintura/noche.webp", "pintura/granada-lejos.webp", "pintura/granada-cerca.webp", "pintura/barrio.webp", "pintura/dolomitas.webp", "pintura/casa.webp", ...TEMAS.map(t => `mapa/${t}.webp`), "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
+  "fonts/young-serif.woff2", "fonts/nunito.woff2", "fonts/caveat.woff2", "fonts/rotulador.woff2", "pintura/madrid.webp", "pintura/noche.webp", "pintura/granada-lejos.webp", "pintura/granada-cerca.webp", "pintura/barrio.webp", "pintura/dolomitas.webp", "pintura/casa.webp", ...TEMAS.map(t => `mapa/${t}.webp`), "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 // Los escenarios pesan más: se guardan de uno en uno cuando el juego ya lleva un rato abierto.

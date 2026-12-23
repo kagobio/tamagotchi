@@ -117,7 +117,7 @@ async function startChapter(i, from) {
   if (from === "right") { S.p.x = WORLD + 30; S.p.dir = S.flip = -1; S.cam = Math.max(0, WORLD - S.W); }
   show("hud"); show("mute"); show("mapBtn"); show("chapter"); S.auto = from === "right" ? WORLD - 330 : 190; await fade(false); await wait(seen ? 1100 : 2300);
   $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play"; S.zona = null; S.calla = true;
-  setTimeout(() => adelanta(i + 1), 2500); S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : espera() ? "Habéis quedado aquí. Ve a buscarla" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con el botón amarillo" : "Flechas para caminar, espacio para saltar", 5000);
+  setTimeout(() => adelanta(i + 1), 2500); S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : espera() ? "Habéis quedado aquí. Ve a buscarla" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con la flecha de arriba" : "Flechas para caminar, espacio para saltar", 5000);
 }
 /** Recuerdos con minijuego: se juega antes de abrir la tarjeta, y luego se repite tocando el local. */
 function playTacos(o, done) {
@@ -134,14 +134,14 @@ function playReto(o, done) {
 const jugable = () => S.orbs.find(o => o.juego && o.got && Math.abs(S.p.x - o.x) < (S.moto ? 220 : 150)), repetir = o => playReto(o, () => hint(o.juego === "tacos" ? "Vuestro récord: " + S.tacos + " tacos" : "Podéis volver a jugar cuando queráis"));
 function openCard(o) {
   S.mode = "card"; S.carta = o.k; const m = o.m; $("cardDate").textContent = m.fecha || ""; $("cardTitle").textContent = m.titulo; $("cardText").textContent = m.texto;
-  if (m.foto) { $("cardImg").src = m.foto; show("cardImg"); } else hide("cardImg"); show("card"); $("cardOk").focus({ preventScroll: true }); Snd.chime(o.k);
+  $("card").classList.toggle("foto", !!m.foto); if (m.foto) { $("cardImg").src = m.foto; show("cardImg"); } else hide("cardImg"); show("card"); $("cardOk").focus({ preventScroll: true }); Snd.chime(o.k);
 }
 $("card").onclick = e => { if (e.target === $("card")) $("cardOk").click(); };
 $("cardOk").onclick = async () => { hide("card"); Snd.blip(); const ct = CFG.capitulos[S.chap].chat; if (ct && ct.tras === S.carta) { S.mode = "chat"; S.keys = {}; hide("hud"); await fade(true); await playChat(ct); show("hud"); await fade(false); } S.mode = "play"; S.keys = {}; if (S.found === S.orbs.length && !S.gate.open) { S.gate.open = true; hint(S.chap === LAST ? "Ya solo queda el sofá" : "Se ha abierto una puerta más adelante", 5000); } };
 function clock() {
   const a = new Date(CFG.inicio), n = new Date(); let m = (n.getFullYear() - a.getFullYear()) * 12 + n.getMonth() - a.getMonth(); const at = k => { const d = new Date(a); d.setDate(1); d.setMonth(a.getMonth() + k); d.setDate(Math.min(a.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d; };
   if (at(m) > n) m--; m = Math.max(0, m); const s = Math.max(0, Math.floor((n - at(m)) / 1000)), v = [[m / 12 | 0, "años"], [m % 12, "meses"], [s / 86400 | 0, "días"], [(s / 3600 | 0) % 24, "horas"], [(s / 60 | 0) % 60, "min"], [s % 60, "seg"]];
-  $("clock").innerHTML = v.map(([x, l]) => `<div><b>${x}</b><span>${l}</span></div>`).join(""); $("days").textContent = Math.max(0, Math.floor((n - a) / 864e5)).toLocaleString("es") + " días juntos";
+  $("clock").innerHTML = v.filter((q, i) => i || q[0]).map(([x, l]) => `<div><b>${x}</b><span>${l}</span></div>`).join(""); $("days").textContent = Math.max(0, Math.floor((n - a) / 864e5)).toLocaleString("es") + " días juntos";
 }
 let clockT; function showFinal() { S.mode = "final"; S.auto = 0; hide("hud"); S.fin = true; store(); $("hearts").textContent = "♥ " + S.hset.size + " corazones recogidos"; $("letter").textContent = CFG.cartaFinal; $("final").classList.toggle("sola", !CFG.cartaFinal); $("btnRegalo").classList.toggle("hidden", !CFG.sorpresa); $("btnFree").classList.toggle("hidden", !!CFG.sorpresa); clock(); clearInterval(clockT); clockT = setInterval(clock, 1000); setTimeout(() => show("final"), 1600); Snd.chime(2); }
 /** La sorpresa del final: sale de un regalo. CFG.sorpresa = { titulo, texto, carta | video | audio | foto | vale } */
@@ -155,7 +155,7 @@ $("btnFree").onclick = () => { clearInterval(clockT); hide("final"); show("hud")
 /** Mapa: las zonas se abren al llegar a ellas en la historia. */
 function openMap() {
   if (S.mode !== "play") return; S.mode = "map"; S.keys = {}; const z = $("zones"); z.innerHTML = "";
-  CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; b.textContent = ok ? c.titulo : "Por descubrir"; b.style.animationDelay = i * .06 + "s"; if (ok && c.lugares) { const s = document.createElement("small"); s.textContent = [...new Set(c.lugares.map(l => l[1]))].filter(n => n !== c.titulo).join(", "); b.append(s); } if (ok) b.style.backgroundImage = `linear-gradient(rgba(14,8,30,.5),rgba(14,8,30,.05) 34%,rgba(14,8,30,.12) 55%,rgba(14,8,30,.92)),url(mapa/${c.tema}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
+  CFG.capitulos.forEach((c, i) => { const b = document.createElement("button"), ok = i <= S.max || S.fin; b.className = "zone" + (i === S.chap ? " on" : ""); b.disabled = !ok; const fo = document.createElement("i"), no = document.createElement("b"); no.textContent = ok ? c.titulo : "Por descubrir"; b.append(fo, no); b.style.animationDelay = i * .06 + "s"; if (ok && c.lugares) { const s = document.createElement("small"); s.textContent = [...new Set(c.lugares.map(l => l[1]))].filter(n => n !== c.titulo).join(", "); b.append(s); } if (ok) fo.style.backgroundImage = `url(mapa/${c.tema}.webp)`; b.onclick = () => { if (i === S.chap) return closeMap(); S.revisit = true; startChapter(i); }; z.append(b); });
   $("mapT").textContent = S.fin ? "¿A dónde vamos?" : "Nuestro mapa"; show("map"); Snd.blip(); const on = z.querySelector(".on"); if (on) z.scrollLeft = on.offsetLeft - (z.clientWidth - on.offsetWidth) / 2;
 }
 const closeMap = () => { hide("map"); S.mode = "play"; };
@@ -236,12 +236,13 @@ function motes(id) { // luciérnagas, polen, vapor
 }
 function orb(o) {
   if (o.got) return; const y = o.y + Math.sin(o.ph) * 6, x = o.x, p = 1 + Math.sin(o.ph * 1.7) * .06; ctx.save(); ctx.globalAlpha = o.a; glow(ctx, x, y, 74 * p, "#ffdf94", .75);
-  ctx.translate(x, y); ctx.scale(p, p); ctx.fillStyle = "#fff8e2"; ctx.beginPath(); ctx.moveTo(0, 9); ctx.bezierCurveTo(-15, -2, -8, -13, 0, -5.5); ctx.bezierCurveTo(8, -13, 15, -2, 0, 9); ctx.fill();
-  ctx.strokeStyle = "rgba(255,240,200,.55)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 0, 23, 8, .35 + Math.sin(S.t * .6) * .4, 0, 7); ctx.stroke(); ctx.fillStyle = "#fff"; const a = S.t * 1.8 + o.k; ctx.beginPath(); ctx.arc(Math.cos(a) * 23, Math.sin(a) * 8, 1.8, 0, 7); ctx.fill(); ctx.restore();
+  // una foto recién revelada que flota, con un corazón dentro
+  ctx.translate(x, y); ctx.rotate(Math.sin(S.t * 1.3 + o.k) * .12 - .05); ctx.scale(p * 1.15, p * 1.15); ctx.fillStyle = "rgba(20,10,30,.28)"; ctx.fillRect(-17, -19, 38, 45); ctx.fillStyle = "#fdfcfa"; ctx.fillRect(-19, -23, 38, 45); ctx.fillStyle = "#e8402f"; ctx.fillRect(-15, -19, 30, 30);
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(0, 6); ctx.bezierCurveTo(-15, -4, -8, -16, 0, -8.5); ctx.bezierCurveTo(8, -16, 15, -4, 0, 6); ctx.fill(); ctx.restore();
 }
 /** Nombre del juego que espera en cada sitio; una vez jugado, invita a repetir y enseña las estrellas. */
 function cartel(o) {
-  if (!o.juego) return; const d = Math.abs(o.x - S.p.x); o.ca = lerp(o.ca || 0, d < 520 ? 1 : 0, .12); if (o.ca < .03) return; const c = ctx, x = o.x, y = o.got ? GROUND - 262 : o.y - 58, r = S.retos[o.juego], s = o.got ? "Jugar otra vez" : Retos.nombre(o.juego); c.save(); c.globalAlpha = o.ca; Art.rotulo(c, s, x, y, 27, o.got ? "#fff6e6" : "#ffd98c"); if (o.got && r) for (let i = 0; i < 3; i++) { c.fillStyle = i < r[0] ? "#ffd65c" : "rgba(20,10,36,.6)"; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? 5 : 11.5; c.lineTo(x + (i - 1) * 27 + Math.cos(a) * q, y - 34 + Math.sin(a) * q); } c.fill(); } c.restore();
+  if (!o.juego) return; const d = Math.abs(o.x - S.p.x); o.ca = lerp(o.ca || 0, d < 520 ? 1 : 0, .12); if (o.ca < .03) return; const c = ctx, x = o.x, y = o.got ? GROUND - 262 : o.y - 58, r = S.retos[o.juego], s = o.got ? "Jugar otra vez" : Retos.nombre(o.juego); c.save(); c.globalAlpha = o.ca; Art.rotulo(c, s, x, y, 27, o.got ? "#1b2333" : "#e8402f"); if (o.got && r) for (let i = 0; i < 3; i++) { c.fillStyle = i < r[0] ? "#e8402f" : "rgba(253,252,250,.75)"; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? 5 : 11.5; c.lineTo(x + (i - 1) * 27 + Math.cos(a) * q, y - 34 + Math.sin(a) * q); } c.fill(); } c.restore();
 }
 /** La pareja y la moto dentro de los juegos: s es la escala respecto al paseo. */
 const ELENCO = {
@@ -311,7 +312,7 @@ function title() { S.cam = 0; Pintura.cover(ctx, img.retrato || img.madrid, S.W,
 $("tTitle").textContent = CFG.titulo; $("tSub").textContent = CFG.subtitulo; if (save.found.length || save.chap) show("btnContinue");
 const q = new URLSearchParams(location.search);
 if (q.has("cap")) { document.fonts && document.fonts.load("800 17px Nunito").catch(() => {}); const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "carga"; trae(CFG.capitulos[n].tema).then(() => { S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }); }
-window.__nv = S; const letras = document.fonts ? Promise.race([Promise.all(["900 20px Nunito", "800 20px Nunito", '400 20px "Young Serif"'].map(f => document.fonts.load(f))).catch(() => {}), wait(2500)]) : 0; Promise.all([letras, Pintura.ready, Lugares.ready, window.Figuras && Figuras.ready]).then(start); function start() { if (window.Calle && Calle.ok) { Calle.lienzo.className = "calle"; st.insertBefore(Calle.lienzo, $("mundo")); } resize(); /* las pinturas ya están: monta el escenario si se abrió antes de tiempo */ if (F3()) { Figuras.lienzo.classList.add("gl"); st.insertBefore(Figuras.lienzo, cv2); if (S.orbs.length) Figuras.luz(...SC[tema()].tint); }
+window.__nv = S; const letras = document.fonts ? Promise.race([Promise.all(["900 20px Nunito", "800 20px Nunito", '400 20px "Young Serif"', "400 20px Rotulador"].map(f => document.fonts.load(f))).catch(() => {}), wait(2500)]) : 0; Promise.all([letras, Pintura.ready, Lugares.ready, window.Figuras && Figuras.ready]).then(start); function start() { if (window.Calle && Calle.ok) { Calle.lienzo.className = "calle"; st.insertBefore(Calle.lienzo, $("mundo")); } resize(); /* las pinturas ya están: monta el escenario si se abrió antes de tiempo */ if (F3()) { Figuras.lienzo.classList.add("gl"); st.insertBefore(Figuras.lienzo, cv2); if (S.orbs.length) Figuras.luz(...SC[tema()].tint); }
 let media = 16, espera = 0, last = performance.now(), failed = "";
 (function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); espera = 0; }
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
