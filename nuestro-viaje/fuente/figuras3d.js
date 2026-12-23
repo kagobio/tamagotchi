@@ -90,45 +90,46 @@ function helmet(P, color, band, r) {
 // ───────────── Dibujo ─────────────
 const FOV = 16; let last = 0, fino = 1, media = 16, calma = 0;
 /** Encaja el lienzo WebGL en una ventana del juego de w×h unidades centrada en x, con el suelo a `base` del borde inferior. */
-function blit(c, x, y, w, h, base) {
+function blit(c, x, y, w, h, base, ex = 0) {
   const dom = c.dom, k = (dom ? c.s * Math.min(devicePixelRatio || 1, 2) : c.getTransform().d) * fino, W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k)), cv = R.domElement; if (cv.width !== W || cv.height !== H) R.setSize(W, H, false);
-  const hc = h / CM, d = hc / 2 / Math.tan(FOV * Math.PI / 360), cy = hc / 2 - base / CM; cam.aspect = w / h; cam.near = 100; cam.far = d + 600; cam.position.set(0, cy + 26, d); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix(); R.render(scene, cam);
+  const hc = h / CM, d = hc / 2 / Math.tan(FOV * Math.PI / 360), cy = hc / 2 - base / CM; cam.aspect = w / h; cam.near = 100; cam.far = d + 600; cam.position.set(ex, cy + 26, d); cam.lookAt(ex, cy, 0); cam.updateProjectionMatrix(); R.render(scene, cam);
   if (!dom) return c.drawImage(cv, x - w / 2, y - h + base, w, h);
   const a = (w * c.s).toFixed(1), b = (h * c.s).toFixed(1); if (cv.dataset.k !== a + b) { cv.dataset.k = a + b; cv.style.width = a + "px"; cv.style.height = b + "px"; } cv.style.transform = `translate3d(${(c.ox + (x - w / 2) * c.s).toFixed(2)}px,${(c.oy + (y - h + base) * c.s).toFixed(2)}px,0)`;
 }
 /** Reloj de la animación. Si el móvil va justo, baja la nitidez de las figuras antes que la fluidez. */
 const tick = t => { const dt = clamp(t - last, 0, .1); last = t; if (dt > 0) { media = lerp(media, dt * 1000, .04); calma += dt; if (calma > 1.2 && media > 21 && fino > .56) { fino = Math.max(.55, fino - .15); calma = 0; } } return dt; };
 function look(P, yaw, pitch, k) { if (k < .02) return; axis(P.b.Neck, v(0, 1, 0), yaw * .4 * k); axis(P.hd, v(0, 1, 0), yaw * .6 * k); const a = v(Math.cos(P.o.rotation.y), 0, -Math.sin(P.o.rotation.y)); axis(P.hd, a, pitch * k); }
-let air = 0, crouch = 0, quiet = 0, hold = 0, lastX = null, side = 1, still = 0;
-/** p: x, y, suelo, dir, walk 0..1, run 0..1, air, vy, squash, t */
+let air = 0, crouch = 0, quiet = 0, hold = 0, lastX = null, side = 1, still = 0, junta = 1, sepX = 0;
+/** p: x, y, suelo, dir, walk 0..1, run 0..1, air, vy, squash, t; solo: va él solo; sep: ella espera a esa distancia. Al quitarlo, se acerca y se dan la mano. */
 function couple(c, p) {
   const dt = tick(p.t), S = Math.min(1, dt * 7), dx = lastX === null || Math.abs(p.x - lastX) > 90 ? 0 : p.x - lastX; lastX = p.x; bike.g.visible = false;
   air = lerp(air, p.air ? 1 : 0, Math.min(1, dt * 14)); crouch = lerp(crouch, Math.max(0, p.squash || 0), Math.min(1, dt * 22)); quiet = p.walk < .06 && !p.air ? quiet + dt : 0; still = lerp(still, p.walk < .15 ? 1 : 0, Math.min(1, dt * 5)); side = lerp(side, p.dir, Math.min(1, dt * 6.5));
+  const lejos = !!p.sep; if (p.solo || lejos) { junta = 0; sepX = lejos ? p.sep / CM : 0; } else junta = Math.min(1, junta + dt * .9); const J1 = smooth(junta); her.o.visible = !p.solo;
   const run = p.run * p.walk, party = p.walk < .06 && !p.air && p.baila || quiet > 11 && quiet % 24 > 11 && quiet % 24 < 19, gaze = quiet > 4 && !party && quiet % 9 > 4.4;
   for (const P of [him, her]) {
     const me = P === him, w = P.w; if (P.helmet) P.helmet.visible = false; P.hair.forEach(h => h.visible = !P.gorra);
-    const go = clamp(p.walk * 1.15, 0, 1), J = Math.min(1, dt * 9); ease(w, "walk", go * (1 - run), J); ease(w, "run", Math.max(go * run, air * .9), J); ease(w, "baile", party ? 1 : 0, Math.min(1, dt * 3)); ease(w, "mira", gaze ? 1 : 0, Math.min(1, dt * 2.5)); w.idle = Math.max(.001, 1 - w.walk - w.run - w.baile - w.mira); w.sit = 0;
-    P.t += dt; P.t0 = party || gaze ? (P.t0 || 0) + dt : w.baile + w.mira < .02 ? 0 : (P.t0 || 0) + dt; const stride = lerp(P.clips.walk.stride, P.clips.run.stride, w.run / Math.max(.001, w.walk + w.run)); if (!p.air) P.ph += Math.abs(dx) / CM / stride; else P.ph = lerp(P.ph, Math.round(P.ph - .3) + .3, dt * 8);
-    pose(P); const to = p.dir * lerp(me ? .62 : .5, me ? 1.32 : 1.25, 1 - still); P.yaw = lerp(P.yaw, to, Math.min(1, dt * 9)); P.o.rotation.set(0, P.yaw, 0);
-    P.o.position.set((me ? -1 : 1) * side * lerp(27, 21, still) - side * 0, 0, me ? -17 : 17); P.o.updateMatrixWorld(true);
+    const go = me || junta >= 1 ? clamp(p.walk * 1.15, 0, 1) : lejos ? 0 : Math.max(p.walk, Math.sin(junta * Math.PI) * .7), J = Math.min(1, dt * 9); ease(w, "walk", go * (1 - run), J); ease(w, "run", Math.max(go * run, air * .9), J); ease(w, "baile", party ? 1 : 0, Math.min(1, dt * 3)); ease(w, "mira", gaze ? 1 : 0, Math.min(1, dt * 2.5)); w.idle = Math.max(.001, 1 - w.walk - w.run - w.baile - w.mira); w.sit = 0;
+    P.t += dt; P.t0 = party || gaze ? (P.t0 || 0) + dt : w.baile + w.mira < .02 ? 0 : (P.t0 || 0) + dt; const stride = lerp(P.clips.walk.stride, P.clips.run.stride, w.run / Math.max(.001, w.walk + w.run)); if (!p.air) P.ph += (me || junta >= 1 ? Math.abs(dx) / CM : lejos ? 0 : Math.abs(sepX) * dt * .9 * Math.sin(junta * Math.PI) * 1.4) / stride; else P.ph = lerp(P.ph, Math.round(P.ph - .3) + .3, dt * 8);
+    pose(P); const to = !me && junta < .8 ? -Math.sign(sepX || 1) * .95 : p.dir * lerp(me ? .62 : .5, me ? 1.32 : 1.25, 1 - still); P.yaw = lerp(P.yaw, to, Math.min(1, dt * 9)); P.o.rotation.set(0, P.yaw, 0);
+    const sx = (me ? -1 : 1) * side * lerp(27, 21, still); P.o.position.set(me ? sx * J1 : lerp(sepX, sx, J1), 0, (me ? -17 : 17) * J1); P.o.updateMatrixWorld(true);
     if (crouch > .02) { const feet = ["L", "R"].map(s => at(P.b[s + "_Foot"])); P.b.Bip01.position.y -= crouch * 17; P.o.updateMatrixWorld(true); const f = v(Math.sin(P.yaw), .1, Math.cos(P.yaw)); ["L", "R"].forEach((s, i) => leg(P, s, feet[i], f, 1)); axis(P.b.Spine1, v(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), crouch * .35); }
     if (air > .02) { const u = clamp((p.vy || 0) / -690, -1, 1), rt = v(Math.cos(P.yaw), 0, -Math.sin(P.yaw)); axis(P.b.Spine1, rt, air * (.1 - .12 * u)); for (const s of ["L", "R"]) { axis(P.b[s + "_UpperArm"], rt, -air * (.35 + .35 * u)); axis(P.b[s + "_Calf"], rt, air * (.3 - .25 * u)); } }
   }
   // se miran de vez en cuando
-  const g = clamp(Math.sin(p.t * .55) * 3 - 1.1, 0, 1) * (1 - her.w.baile) * (1 - air); look(her, -side * lerp(.75, .95, still), -.1, g); look(him, side * lerp(.2, .5, still), .1, clamp(Math.sin(p.t * .55 - .5) * 3 - 1.1, 0, 1) * (1 - her.w.baile));
+  const g = clamp(Math.sin(p.t * .55) * 3 - 1.1, 0, 1) * (1 - her.w.baile) * (1 - air) * J1; look(her, -side * lerp(.75, .95, still), -.1, g); look(him, side * lerp(.2, .5, still), .1, clamp(Math.sin(p.t * .55 - .5) * 3 - 1.1, 0, 1) * (1 - her.w.baile) * J1);
   // de la mano: ella delante, él un paso por detrás
-  hold = lerp(hold, p.air || run > .35 || party || Math.abs(side) < .75 ? 0 : 1, Math.min(1, dt * 5)); if (hold > .02) {
+  hold = lerp(hold, junta < .95 || p.air || run > .35 || party || Math.abs(side) < .75 ? 0 : 1, Math.min(1, dt * 5)); if (hold > .02) {
     const hs = p.dir > 0 ? ["R", "L"] : ["L", "R"], a = him.b[(p.dir > 0 ? "L" : "R") + "_Hand"], b = her.b[(p.dir > 0 ? "R" : "L") + "_Hand"], m = at(a).add(at(b)).multiplyScalar(.5); m.y = lerp(m.y, 84, .6); m.x = lerp(m.x, 0, .6); m.z = lerp(m.z, 0, .5); const sw = Math.sin(her.ph * TAU) * 3 * (1 - still); m.x += sw; const back = v(-p.dir * .8, -.5, .1), k = smooth(clamp(hold, 0, 1));
     arm(him, p.dir > 0 ? "L" : "R", m.clone().add(v(-p.dir * 4.5, 4, -2)), back, k); arm(her, p.dir > 0 ? "R" : "L", m.clone().add(v(p.dir * 4.5, 4, 2)), back, k);
   }
-  blit(c, p.x, p.y, 380, 296, 24);
+  if (lejos) blit(c, p.x + p.sep / 2, p.y, 380 + Math.ceil(Math.abs(p.sep) / 160) * 160, 296, 24, sepX / 2); else blit(c, p.x, p.y, 380, 296, 24);
 }
 let by = 1.3, spinA = 0, cielo, sol;
 /** Baña a las figuras con la luz de la escena. */
 function luz(col, f) { if (!cielo) return; const t = new Color(col); t.multiplyScalar(1 / Math.max(t.r, t.g, t.b, .01)); cielo.color.set(0xfff6ec).lerp(t, f * 1.5); sol.color.set(0xffeacb).lerp(t, f); cielo.intensity = 2.5 * (1 - f * .75); sol.intensity = 2.1 * (1 - f * .8); }
 /** p: x, y, dir, dist, walk, t, lift */
 function moto(c, p) {
-  const dt = tick(p.t); lastX = null; bike.g.visible = true; by = p.yaw === undefined ? lerp(by, p.dir * 1.3, Math.min(1, dt * 7)) : p.yaw; air = lerp(air, p.lift || 0, Math.min(1, dt * 9)); spinA += dt * p.walk * 12; const jig = Math.sin(p.dist * .09) * .7 * p.walk;
+  const dt = tick(p.t); lastX = null; bike.g.visible = her.o.visible = true; by = p.yaw === undefined ? lerp(by, p.dir * 1.3, Math.min(1, dt * 7)) : p.yaw; air = lerp(air, p.lift || 0, Math.min(1, dt * 9)); spinA += dt * p.walk * 12; const jig = Math.sin(p.dist * .09) * .7 * p.walk;
   const G = bike.g; G.rotation.set(0, by, 0); G.position.set(0, jig, 0); if (p.lean) G.rotateZ(p.lean); if (air > .01) G.rotateX(-air * .1); G.updateMatrixWorld(true); bike.wheels.forEach(w => w.rotation.x = Math.abs(p.dist) / CM / 31); const L = (x, y, z) => G.localToWorld(v(x, y, z)), fw = v(0, 0, 1).applyQuaternion(G.quaternion), rt = v(1, 0, 0).applyQuaternion(G.quaternion);
   for (const P of [him, her]) {
     const me = P === him; for (const k in P.w) P.w[k] = k === "sit" ? 1 : 0; P.t += dt; pose(P); P.o.rotation.copy(G.rotation); P.o.position.set(0, 0, 0); P.o.updateMatrixWorld(true);
@@ -143,7 +144,7 @@ function moto(c, p) {
 
 /** Los dos de cara, detrás de una mesa. p: x, y (borde de la mesa), t, el/ella 0..1 (mano a la boca), pica, fiesta. Devuelve p.mano y p.boca. */
 function comer(c, p) {
-  const dt = tick(p.t), Z = 1.62, w = 330, h = 168, base = -112; lastX = null; quiet = 0; bike.g.visible = false; p.mano = {}; p.boca = {};
+  const dt = tick(p.t), Z = 1.62, w = 330, h = 168, base = -112; lastX = null; quiet = 0; bike.g.visible = false; her.o.visible = true; p.mano = {}; p.boca = {};
   for (const P of [him, her]) {
     const me = P === him, e = me ? p.el : p.ella, burn = p.pica === (me ? "el" : "ella"), W = P.w; if (P.helmet) P.helmet.visible = false; P.hair.forEach(h => h.visible = !P.gorra); for (const k in W) ease(W, k, k === "idle" ? 1 : 0, Math.min(1, dt * 8));
     P.t += dt; pose(P); P.yaw = me ? .2 : -.2; P.o.rotation.set(0, P.yaw, 0); P.o.position.set(me ? -36 : 36, p.fiesta ? Math.abs(Math.sin(p.t * 7 + (me ? 0 : 1))) * 4 : 0, 0); P.o.updateMatrixWorld(true);

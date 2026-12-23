@@ -33,6 +33,7 @@ const Snd = {
   burn() { if (!this.ac || !this.on) return; const t = this.ac.currentTime; [392, 330, 262].forEach((f, i) => this.note(f, t + i * .09, .09, .3, "sawtooth")); },
   palma(d, v) { if (!this.ac || !this.on) return; const ac = this.ac, t = ac.currentTime + d, b = this.pb || (this.pb = (() => { const b = ac.createBuffer(1, ac.sampleRate * .07, ac.sampleRate), q = b.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length) ** 5; return b; })()), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = "bandpass"; f.frequency.value = 1500; f.Q.value = .8; g.gain.value = v * .5; s.connect(f); f.connect(g); g.connect(this.out); s.start(t); },
   purr() { if (!this.ac || !this.on) return; const ac = this.ac, t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(620, t); o.frequency.linearRampToValueAtTime(880, t + .12); o.frequency.exponentialRampToValueAtTime(480, t + .42); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .06); g.gain.exponentialRampToValueAtTime(.001, t + .46); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + .5); },
+  baja(b) { if (this.out) this.out.gain.value = b ? 0 : this.on ? .6 : 0; },
   toggle() { this.on = !this.on; if (this.out) this.out.gain.value = this.on ? .6 : 0; }
 };
 
@@ -69,7 +70,7 @@ function buildChapter(i) {
   const sit = SITIO[ch.tema], ult = Math.max(...RETO[ch.tema].map((q, k) => q ? k : -1));
   S.orbs = ch.recuerdos.map((m, k) => { const juego = m.juego || (sit.length === n ? RETO[ch.tema][k] : k === n - 1 ? RETO[ch.tema][ult] : "") || "", x = sit.length === n ? sit[k] : lerp(ch.tema === "casa" ? 600 : 1000, sit[sit.length - 1], k / Math.max(1, n - 1)); return { m, k, juego: juego === "tacos" && !m.rotulo ? "" : juego, x, y: GROUND - (juego ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
   S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
-  S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map(c => ({ ...c, at: 0, up: 0, happy: 0, wait: 0, x: c.spots[0] })) : [];
+  S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map((c, k) => ({ ...c, k, at: S.gate.open ? 2 : 0, up: 0, happy: 0, wait: 0, x: S.gate.open ? -110 - k * 74 : c.spots[0], y: GROUND, dir: 1, v: 0, ph: k * .4, sube: 0 })) : [];
   if (["madrid", "prosperidad", "legazpi"].includes(ch.tema)) for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
   Escena.monta(ch.tema, ch); if (F3()) { Figuras.luz(...SC[ch.tema].tint); Figuras.viste(ch.tema === "dolomitas" ? "monte" : ""); } Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
   Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cam = 0;
@@ -85,7 +86,7 @@ const LG = {
 };
 $("mirOut").onclick = () => { hide("mirOut"); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; };
 /** Cartel de dónde estáis: cambia al pasar de un sitio a otro. */
-function zona(x) { const z = CFG.capitulos[S.chap].lugares; if (!z) return; let k = z[0]; for (const q of z) if (x >= q[0]) k = q; if (S.zona === k) return; S.zona = k; $("hudPlace").textContent = k[1]; $("placaT").textContent = k[1]; $("placaS").textContent = k[2]; if (S.mode === "play") { $("placa").classList.add("on"); clearTimeout(zona.t); zona.t = setTimeout(() => $("placa").classList.remove("on"), 3200); } }
+function zona(x) { const z = CFG.capitulos[S.chap].lugares; if (!z) return; let k = z[0]; for (const q of z) if (x >= q[0]) k = q; if (S.zona === k) return; S.zona = k; const calla = S.calla; S.calla = false; $("hudPlace").textContent = k[1]; $("placaT").textContent = k[1]; $("placaS").textContent = k[2]; if (S.mode === "play" && !calla) { $("placa").classList.add("on"); clearTimeout(zona.t); zona.t = setTimeout(() => $("placa").classList.remove("on"), 3200); } }
 /** Corazones por el camino: dibujan arcos que piden un salto. */
 function heartsFor(i, r) {
   S.hearts = []; const J = S.orbs.filter(o => o.juego).map(o => o.x); let n = 0; for (let x = 330; x < WORLD - 420; x += S.moto ? 430 : 330) { if (J.some(q => Math.abs(x + 80 - q) < 190)) continue; const kind = n++ % 3, m = kind === 2 ? 4 : 5; for (let j = 0; j < m; j++) { const u = j / (m - 1), y = kind === 0 ? 96 + Math.sin(u * Math.PI) * 98 : kind === 1 ? 62 : 92 + u * 82, id = i + ":" + S.hearts.length; S.hearts.push({ id, x: x + j * (S.moto ? 46 : 34), y: GROUND - y, got: S.hset.has(id), pop: 0 }); } }
@@ -115,8 +116,8 @@ async function startChapter(i, from) {
   buildChapter(i); const ch = CFG.capitulos[i]; $("cNum").textContent = "Capítulo " + (i + 1) + (ch.lugares ? ". " + ch.lugares[0][1] + ", " + ch.lugares[0][2] : ""); $("cTitle").textContent = ch.titulo; $("cSub").textContent = ch.subtitulo;
   if (from === "right") { S.p.x = WORLD + 30; S.p.dir = S.flip = -1; S.cam = Math.max(0, WORLD - S.W); }
   show("hud"); show("mute"); show("mapBtn"); show("chapter"); S.auto = from === "right" ? WORLD - 330 : 190; await fade(false); await wait(seen ? 1100 : 2300);
-  $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play"; S.zona = null;
-  setTimeout(() => adelanta(i + 1), 2500); S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con el botón amarillo" : "Flechas para caminar, espacio para saltar", 5000);
+  $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play"; S.zona = null; S.calla = true;
+  setTimeout(() => adelanta(i + 1), 2500); S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : espera() ? "Habéis quedado aquí. Ve a buscarla" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con el botón amarillo" : "Flechas para caminar, espacio para saltar", 5000);
 }
 /** Recuerdos con minijuego: se juega antes de abrir la tarjeta, y luego se repite tocando el local. */
 function playTacos(o, done) {
@@ -142,7 +143,12 @@ function clock() {
   if (at(m) > n) m--; m = Math.max(0, m); const s = Math.max(0, Math.floor((n - at(m)) / 1000)), v = [[m / 12 | 0, "años"], [m % 12, "meses"], [s / 86400 | 0, "días"], [(s / 3600 | 0) % 24, "horas"], [(s / 60 | 0) % 60, "min"], [s % 60, "seg"]];
   $("clock").innerHTML = v.map(([x, l]) => `<div><b>${x}</b><span>${l}</span></div>`).join(""); $("days").textContent = Math.max(0, Math.floor((n - a) / 864e5)).toLocaleString("es") + " días juntos";
 }
-let clockT; function showFinal() { S.mode = "final"; S.auto = 0; hide("hud"); S.fin = true; store(); $("hearts").textContent = "♥ " + S.hset.size + " corazones recogidos"; $("letter").textContent = CFG.cartaFinal; clock(); clearInterval(clockT); clockT = setInterval(clock, 1000); setTimeout(() => show("final"), 1600); Snd.chime(2); }
+let clockT; function showFinal() { S.mode = "final"; S.auto = 0; hide("hud"); S.fin = true; store(); $("hearts").textContent = "♥ " + S.hset.size + " corazones recogidos"; $("letter").textContent = CFG.cartaFinal; $("btnRegalo").classList.toggle("hidden", !CFG.sorpresa); $("btnFree").classList.toggle("hidden", !!CFG.sorpresa); clock(); clearInterval(clockT); clockT = setInterval(clock, 1000); setTimeout(() => show("final"), 1600); Snd.chime(2); }
+/** La sorpresa del final: sale de un regalo. CFG.sorpresa = { titulo, texto, video | audio | foto | vale } */
+$("btnRegalo").onclick = () => { hide("final"); const r = $("regalo"), g = CFG.sorpresa, m = $("rgM"); r.classList.remove("abierto"); show("regalo"); Snd.blip(); $("rgT").textContent = g.titulo || ""; $("rgP").textContent = g.texto || ""; m.replaceChildren();
+  let el = null; if (g.video || g.audio) { el = document.createElement(g.video ? "video" : "audio"); el.src = g.video || g.audio; el.controls = true; el.preload = "auto"; el.playsInline = true; el.onplay = () => Snd.baja(true); el.onpause = el.onended = () => Snd.baja(false); } else if (g.foto) { el = new Image(); el.src = g.foto; el.alt = ""; } else if (g.vale) { el = document.createElement("div"); el.className = "vale"; const a = document.createElement("small"), b = document.createElement("b"); a.textContent = "Vale por"; b.textContent = g.vale; el.append(a, b); } if (el) m.append(el); };
+$("caja3").onclick = () => { $("regalo").classList.add("abierto"); [0, 2, 4, 6].forEach((n, i) => setTimeout(() => Snd.chime(n), i * 110)); const v = $("rgM").querySelector("video,audio"); if (v) v.play().catch(() => {}); };
+$("rgOk").onclick = () => { const v = $("rgM").querySelector("video,audio"); if (v) v.pause(); hide("regalo"); $("btnFree").onclick(); };
 $("btnFree").onclick = () => { clearInterval(clockT); hide("final"); show("hud"); S.p.x = WORLD - 480; S.v = 0; S.mode = "play"; S.keys = {}; openMap(); };
 /** Mapa: las zonas se abren al llegar a ellas en la historia. */
 function openMap() {
@@ -187,6 +193,17 @@ function burst(x, y, n, c = "#ffeeb8") { for (let i = 0; i < n; i++) { const a =
 
 // ───────────── Simulación ─────────────
 function follow(a, tx, dt, ease) { const dx = tx - a.x, v = clamp(dx * ease, -SPEED * 1.5, SPEED * 1.5); a.x += v * dt; const sp = Math.abs(v); if (sp > 8) a.dir = Math.sign(v); a.walk = lerp(a.walk, clamp(sp / SPEED, 0, 1), Math.min(1, dt * 10)); a.ph += dt * 11.6 * sp / SPEED; return sp; }
+/** En el primer capítulo va él solo. En el segundo, ella espera en el primer recuerdo hasta que él llega. */
+const espera = () => tema() === "tribunal" && S.orbs[0] && !S.orbs[0].got && !S.fin ? S.orbs[0].x + 78 - S.p.x : 0, solo = () => tema() === "madrid" || espera() > 1000;
+/** Un gato que ya ha salido de las cajas: os sigue por la casa, se sienta cuando paráis y al final sube al sofá. */
+function suelto(c, dt) {
+  const p = S.p, sofa = S.gate.open && p.x > S.gate.x - 250, tx = sofa ? c.spots[2] : clamp(p.x - p.dir * (112 + c.k * 78), 60, WORLD - 330), dx = tx - c.x; c.up = 1;
+  if (c.salto > 0) { c.salto -= dt; const u = 1 - Math.max(0, c.salto) / .55; c.y = GROUND - 46 * (1 - u) - Math.sin(u * Math.PI) * 46; c.x += c.dir * 95 * dt; c.v = 60; if (c.salto <= 0) c.y = GROUND; return; }
+  c.anda = c.anda ? Math.abs(dx) > 8 : Math.abs(dx) > (sofa ? 4 : 46); const v = c.anda && !c.sube ? clamp(dx * 3.2, -SPEED * 1.9, SPEED * 1.9) : 0; c.v = lerp(c.v, v, Math.min(1, dt * 8)); c.x += c.v * dt; if (Math.abs(c.v) > 14) c.dir = Math.sign(c.v); c.ph += Math.abs(c.v) * dt / 47;
+  if (sofa && Math.abs(dx) < 14 || c.sube && sofa) { c.sube = Math.min(1, (c.sube || 0) + dt * 2.2); c.x = lerp(c.x, tx, Math.min(1, dt * 8)); c.dir = c.k ? -1 : 1; } else if (!sofa) c.sube = Math.max(0, c.sube - dt * 3);
+  c.y = GROUND - SOFA * c.sube - Math.sin(c.sube * Math.PI) * 34;
+}
+const SOFA = 60;
 function update(dt) {
   S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "reto") return Retos.update(dt); if (S.mode === "mirador") return Lugares.mirador.update(dt, S.keys); if (S.mode === "title" || !S.orbs.length) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
   if (S.mode === "play") { if (S.pad) dir = S.pad; else if (S.keys.ArrowRight || S.keys.d) dir = 1; else if (S.keys.ArrowLeft || S.keys.a) dir = -1; else if (!S.tactil && S.ptr && performance.now() - S.ptr.t > 130) { const dx = S.ptr.x / S.scale + S.cam - p.x; if (Math.abs(dx) > 26) dir = Math.sign(dx); } }
@@ -196,7 +213,7 @@ function update(dt) {
   if (!p.ground) { p.vy += 1720 * dt; p.y += p.vy * dt; if (p.y >= GROUND) { p.y = GROUND; p.ground = true; S.squash = .8; if (S.buf > 0) setTimeout(jump); for (let i = 0; i < 6; i++) S.parts.push({ x: p.x, y: GROUND, vx: (Math.random() - .5) * 120, vy: -20 - Math.random() * 30, life: .4, c: "rgba(255,245,225,.7)" }); } }
   follow(g, p.x - p.dir * 54, dt, 15); if (Math.abs(p.x - g.x) < 70) g.dir = p.dir; g.y = lerp(g.y, p.y, Math.min(1, dt * 11)); if (GROUND - g.y < .6) g.y = GROUND;
   if (S.home) { // los gatos juegan al escondite: al acercaros se agachan y asoman más adelante
-    S.cats.forEach(c => { c.happy = Math.max(0, c.happy - dt); const near = Math.abs(c.x - p.x) < 105, last = c.at >= c.spots.length - 1; if (near && !last && !c.hide && S.mode === "play") { c.hide = .9; Snd.purr(); c.happy = .9; for (let i = 0; i < 4; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 24, y: catY(c) - 70, vx: (Math.random() - .5) * 24, vy: -40 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); } if (c.hide) { c.hide -= dt; if (c.hide <= .35) c.up = lerp(c.up, 0, Math.min(1, dt * 14)); if (c.hide <= 0) { c.hide = 0; c.at++; c.x = c.spots[c.at]; c.up = 0; } } else c.up = lerp(c.up, 1, Math.min(1, dt * 7)); }); }
+    S.cats.forEach(c => { c.happy = Math.max(0, c.happy - dt); const near = Math.abs(c.x - p.x) < 105, last = c.at >= c.spots.length - 1; if (near && !last && !c.hide && S.mode === "play") { c.hide = .9; Snd.purr(); c.happy = .9; for (let i = 0; i < 4; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 24, y: catY(c) - 70, vx: (Math.random() - .5) * 24, vy: -40 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); } if (c.hide) { c.hide -= dt; if (c.hide <= .35) c.up = lerp(c.up, 0, Math.min(1, dt * 14)); if (c.hide <= 0) { c.hide = 0; c.at++; if (c.at < 2) c.x = c.spots[c.at]; else c.salto = .55; c.up = 0; } } else c.up = lerp(c.up, 1, Math.min(1, dt * 7)); if (c.at === 2) suelto(c, dt); }); }
   S.lead = lerp(S.lead || .4, p.dir > 0 ? .38 : .62, Math.min(1, dt * 1.6)); let mira = p.x + S.v * .35 - S.W * S.lead;
   S.cam = clamp(lerp(S.cam, mira, Math.min(1, dt * 5)), 0, Math.max(0, WORLD - S.W));
   for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36) && Math.abs(o.y - (p.y - 88)) < 44) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); if (o.juego) playReto(o, () => openCard(o)); else openCard(o); } }
@@ -240,7 +257,7 @@ function gate() {
   const x = S.gate.x, a = S.gate.a, { vgrad } = Art;
   if (S.chap === LAST) { // el sofá de casa
     if (a > .02) glow(ctx, x - 60, GROUND - 120, 260, "#ffc873", .45 * a);
-    S.cats.forEach(c => { if (c.at === 2 && Pintura.figuras) Pintura.cat(ctx, c.kind, S.gate.x + (c.kind === "rubio" ? -92 : -34), GROUND - 80, c.up, S.t, c.happy); }); if (!Escena.tres) Art.sofa(ctx, x - 138, GROUND + 2); return;
+    if (!Escena.tres) Art.sofa(ctx, x - 138, GROUND + 2); return;
   }
   // un arco hecho solo de luz: tenue mientras faltan recuerdos, abierto cuando están todos
   const c = ctx, m = x + 10, arco = r => { c.beginPath(); c.moveTo(m - r, GROUND); c.lineTo(m - r, GROUND - 106); c.arc(m, GROUND - 106, r, Math.PI, 0); c.lineTo(m + r, GROUND); }; c.save(); c.globalCompositeOperation = "lighter";
@@ -256,7 +273,7 @@ function cast(draw, f = 1) {
 const F3 = () => window.Figuras && Figuras.ok;
 /** Dónde coloca la gráfica a las figuras. */
 const marco = (ox, oy) => ({ dom: 1, s: S.scale, ox: ox * S.scale, oy: oy * S.scale });
-const catY = c => c.at === 2 ? GROUND - 100 : GROUND - 46;
+const catY = c => c.at === 2 ? c.y : GROUND - 46;
 function crate(x) { const { rect, vgrad } = Art; rect(ctx, "#8a5a38", x - 42, GROUND - 48, 84, 50, 1); rect(ctx, vgrad(ctx, GROUND - 46, GROUND, "#cf9c63", "#a9743f"), x - 41, GROUND - 46, 82, 47, 1); rect(ctx, "rgba(255,236,200,.45)", x - 7, GROUND - 46, 14, 47); Art.line(ctx, "rgba(74,42,24,.75)", 1.4, c => c.rect(x - 42, GROUND - 48, 84, 50)); Art.fill(ctx, "#ddb078", c => { c.moveTo(x - 42, GROUND - 48); c.lineTo(x - 58, GROUND - 33); c.lineTo(x - 40, GROUND - 30); c.lineTo(x - 30, GROUND - 48); }); Art.fill(ctx, "#ddb078", c => { c.moveTo(x + 42, GROUND - 48); c.lineTo(x + 58, GROUND - 33); c.lineTo(x + 40, GROUND - 30); c.lineTo(x + 30, GROUND - 48); }); }
 const heartPath = (c, x, y, s) => { c.beginPath(); c.moveTo(x, y + 7 * s); c.bezierCurveTo(x - 13 * s, y - 2 * s, x - 7 * s, y - 11 * s, x, y - 4 * s); c.bezierCurveTo(x + 7 * s, y - 11 * s, x + 13 * s, y - 2 * s, x, y + 7 * s); };
 function hearts() { for (const h of S.hearts) { if (h.x < S.cam - 20 || h.x > S.cam + S.W + 20 || h.pop >= 1) continue; const y = h.y + Math.sin(S.t * 3 + h.x * .02) * 3 - h.pop * 34, s = (1 + Math.sin(S.t * 5 + h.x * .03) * .07) * (1 - h.pop * .5); ctx.globalAlpha = 1 - h.pop; ctx.fillStyle = "rgba(60,12,30,.45)"; heartPath(ctx, h.x, y + 1.5, s * 1.16); ctx.fill(); ctx.fillStyle = "#ff7a6e"; heartPath(ctx, h.x, y, s); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.ellipse(h.x - 3.4 * s, y - 3.4 * s, 2 * s, 1.4 * s, -.6, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
@@ -274,15 +291,15 @@ function render() {
   ctx.save(); ctx.translate(-S.cam, YO); Lugares.fondo(ctx, S.cam, S.W);
   ctx.save(); ctx.translate(S.gate.x, GROUND); ctx.scale(1.28, 1.28); ctx.translate(-S.gate.x, -GROUND); if (S.gate.x < S.cam + S.W + 420) gate(); ctx.restore();
   const L = S.orbs.find(o => o.juego === "tacos"); if (L) Escena.capa("takos", () => Takos.local(L.m.rotulo), L.x - 165, GROUND + 2 - 383, 330, 383); Escena.cierra(S.cam, S.W);
-  S.sprites.forEach(s => { if (s.x > S.cam - 30 && s.x < S.cam + S.W + 30) { shadow(s.x, s.y, 10); pigeon(s); } }); if (tres) soft(p.x, p.y, S.moto ? 122 : 84, S.moto ? 24 : 3); else if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
+  S.sprites.forEach(s => { if (s.x > S.cam - 30 && s.x < S.cam + S.W + 30) { shadow(s.x, s.y, 10); pigeon(s); } }); if (tres && espera() && espera() < 900) soft(p.x + espera(), GROUND, 56, 3); if (tres) soft(p.x, p.y, S.moto ? 122 : solo() || espera() ? 56 : 84, S.moto ? 24 : 3); else if (S.moto) shadow(p.x, p.y, 84, 26); else shadow(p.x, p.y, 62);
   const dx = p.x - g.x, hold = p.dir === g.dir && dx * p.dir > 34 && dx * p.dir < 80, hand = hold ? { x: (p.x + g.x) / 2 + p.dir * 3, y: (p.y + g.y) / 2 - 47 + Math.sin(p.ph * 2) * 1.4 * p.walk } : null, base = { outfit: id, t: S.t };
   if (S.moto) { const q = p.x + p.dir * 48, y = p.y - 52; ctx.save(); ctx.globalCompositeOperation = "lighter"; Art.glow(ctx, q, y, 46, "#ffe9b0", .75); ctx.translate(q + p.dir * 165, GROUND + 30); ctx.scale(1, .2); Art.glow(ctx, 0, 0, 175, "#ffdf9a", .42); ctx.restore(); }
-  hearts(); if (S.home) S.cats.forEach(c => { if (c.at < 2) { if (real) Pintura.cat(ctx, c.kind, c.x, catY(c), c.up, S.t, c.happy); else People.cat(ctx, c.old, { x: c.x, y: catY(c) + 40 * (1 - c.up), dir: -1, sit: true, t: S.t }); } }), S.cats.forEach(c => c.spots.slice(0, 2).forEach(crate));
+  hearts(); if (S.home) S.cats.forEach(c => { if (c.at < 2) { if (real) Pintura.cat(ctx, c.kind, c.x, catY(c), c.up, S.t, c.happy); else People.cat(ctx, c.old, { x: c.x, y: catY(c) + 40 * (1 - c.up), dir: -1, sit: true, t: S.t }); } }), S.cats.forEach(c => c.spots.slice(0, 2).forEach(crate)), S.cats.forEach(c => { if (c.at < 2) return; shadow(c.x, c.y, 34); if (!Pintura.gato(ctx, c.kind, c.sube >= 1 ? "loaf" : Math.abs(c.v) > 14 || c.y < GROUND - 3 && !c.sube ? "walk" : "sit", c.x, c.y + 3, c.dir, c.ph, S.t + c.k * 1.3, c.happy)) People.cat(ctx, c.old, { x: c.x, y: c.y, dir: c.dir, sit: Math.abs(c.v) < 14, t: S.t }); });
   const walk = Math.min(1, p.walk);
   const m = marco(-S.cam, YO);
-  if (tres) (c => S.moto ? Figuras.moto(c, { x: p.x, y: p.y + 26, dir: p.dir, dist: S.dist, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Figuras.couple(c, { x: p.x, y: p.y + 4, dir: p.dir, walk, run: S.run, air: !p.ground, vy: p.vy, squash: S.squash, baila: S.bail > 0, t: S.t }))(m);
-  else if (real) cast(c => S.moto ? Pintura.moto(c, { x: p.x, y: p.y + 26, flip: S.flip || .01, dist: S.dist * p.dir, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Pintura.couple(c, { x: p.x, y: p.y + 2, flip: S.flip || .01, ph: p.ph, walk, run: S.run, air: !p.ground, squash: S.squash, t: S.t }));
-  else cast(c => { if (S.moto) return People.moto(c, { ...base, x: p.x, y: p.y + 4, dir: p.dir, walk: p.walk, dist: S.dist, air: !p.ground }); People.person(c, "ella", { ...base, x: g.x, y: g.y, dir: g.dir, ph: g.ph, walk: g.walk, air: GROUND - g.y > 6, hand, hold: "near" }); People.person(c, "el", { ...base, x: p.x, y: p.y, dir: p.dir, ph: p.ph, walk: p.walk, air: !p.ground, hand, hold: "far" }); });
+  if (tres) (c => S.moto ? Figuras.moto(c, { x: p.x, y: p.y + 26, dir: p.dir, dist: S.dist, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Figuras.couple(c, { solo: solo(), sep: espera(), x: p.x, y: p.y + 4, dir: p.dir, walk, run: S.run, air: !p.ground, vy: p.vy, squash: S.squash, baila: S.bail > 0, t: S.t }))(m);
+  else if (real && !solo()) cast(c => S.moto ? Pintura.moto(c, { x: p.x, y: p.y + 26, flip: S.flip || .01, dist: S.dist * p.dir, walk, t: S.t, lift: p.ground ? 0 : 1 }) : Pintura.couple(c, { x: p.x, y: p.y + 2, flip: S.flip || .01, ph: p.ph, walk, run: S.run, air: !p.ground, squash: S.squash, t: S.t }));
+  else cast(c => { if (S.moto) return People.moto(c, { ...base, x: p.x, y: p.y + 4, dir: p.dir, walk: p.walk, dist: S.dist, air: !p.ground }); if (!solo()) People.person(c, "ella", { ...base, x: g.x, y: g.y, dir: g.dir, ph: g.ph, walk: g.walk, air: GROUND - g.y > 6, hand, hold: "near" }); People.person(c, "el", { ...base, x: p.x, y: p.y, dir: p.dir, ph: p.ph, walk: p.walk, air: !p.ground, hand, hold: "far" }); });
   ctx.restore(); ctx = delante; ctx.save(); ctx.translate(-S.cam, YO); Lugares.frente(ctx, S.cam, S.W); S.orbs.forEach(orb); if (S.mode === "play") S.orbs.forEach(cartel); if (S.mode === "play") Lugares.avisos(ctx, S.cam, S.W, p.x);
   for (const q of S.parts) { ctx.globalAlpha = clamp(q.life * 1.6, 0, 1); ctx.fillStyle = q.c; ctx.beginPath(); if (q.heart) { const { x, y } = q; ctx.moveTo(x, y + 5); ctx.bezierCurveTo(x - 9, y - 1, x - 5, y - 8, x, y - 3); ctx.bezierCurveTo(x + 5, y - 8, x + 9, y - 1, x, y + 5); } else ctx.arc(q.x, q.y, 1.9, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; ctx.restore();
 }

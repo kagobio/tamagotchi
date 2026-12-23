@@ -55,8 +55,11 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
 <div id="map" class="screen dim hidden"><div class="card wide" role="dialog" aria-labelledby="mapT"><h3 id="mapT">¿A dónde vamos?</h3><div id="zones"></div><button id="mapClose" class="btn">Seguir aquí</button></div></div>
 
 <div id="final" class="screen dim hidden"><div class="card wide" role="dialog" aria-labelledby="days">
-  <h3 id="days"></h3><div id="clock"></div><p id="hearts"></p><p id="letter"></p><button id="btnFree" class="btn">Seguir paseando</button>
+  <h3 id="days"></h3><div id="clock"></div><p id="hearts"></p><p id="letter"></p><button id="btnRegalo" class="btn hidden">Hay una cosa más</button><button id="btnFree" class="btn">Seguir paseando</button>
 </div></div>
+
+<div id="regalo" class="screen dim hidden"><button id="caja3" aria-label="Abrir el regalo"><i class="tapa"></i><i class="cuerpo"></i><span>Ábrelo</span></button>
+<div class="card" role="dialog" aria-labelledby="rgT"><h3 id="rgT"></h3><div id="rgM"></div><p id="rgP"></p><button id="rgOk" class="btn">Seguir paseando</button></div></div>
 
 <div id="rotate"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="8" width="22" height="40" rx="4"/><path d="M10 44c2 8 9 13 18 13M10 44l-5 5M10 44l6 4"/></svg><p>Gira el móvil para jugar</p></div>
 <div id="fade"></div>

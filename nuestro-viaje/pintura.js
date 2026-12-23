@@ -4,7 +4,7 @@
 "use strict";
 const VH = 540, YO = 104, U = 1250 / 1920, TOP = -90, TILE_H = 967 * U, img = {};
 const load = (k, src) => new Promise(r => { const i = new Image(); i.onload = () => { img[k] = i; r(); }; i.onerror = () => r(); i.src = src; });
-const ready = Promise.all([...["madrid", "noche", "granada-lejos", "granada-cerca", "barrio", "dolomitas", "casa"].map(k => load(k, `pintura/${k}.webp`)), ...["tronco", "zapato", "retrato", "rubio", "lola"].map(k => load(k, `personajes/${k}.webp`))]);
+const ready = Promise.all([...["madrid", "noche", "granada-lejos", "granada-cerca", "barrio", "dolomitas", "casa"].map(k => load(k, `pintura/${k}.webp`)), ...["tronco", "zapato", "retrato", "rubio", "lola", "rubio3d", "lola3d"].map(k => load(k, `personajes/${k}.webp`))]);
 // wash: velo de luz al empezar y al acabar el capítulo. tint: luz de la escena sobre las figuras.
 const SC = {
   madrid: { tile: "madrid", world: 6400, wash: ["255,190,110", 0, .16], tint: ["#ffb870", .05] },
@@ -97,7 +97,14 @@ function moto(c, p) {
   c.restore();
 }
 // ───── gatos ─────
+// Hojas 3D (personajes/*3d.webp, seis columnas): andar, sentado, tumbado y busto. [y, ancho, alto, nº, cm de alto, cm del centro al borde izquierdo]
+const HOJA = { walk: [0, 343, 260, 12, 50, 37], sit: [520, 274, 230, 12, 42, 29], loaf: [980, 323, 156, 6, 28, 32] }, BUSTO = [1136, 520, 480], GU = 1.75;
+function gato(c, kind, pose, x, y, dir, ph, t, happy) {
+  const im = img[kind + "3d"]; if (!im) return false; const [oy, w, h, n, cm, cx] = HOJA[pose], k = GU * cm / h, u = pose === "walk" ? ph : pose === "sit" ? t / 3.4 : t / 4.2, i = Math.floor((u % 1 + 1) % 1 * n);
+  c.save(); c.translate(x, y); c.scale(dir < 0 ? -k : k, k); if (happy > 0) c.rotate(Math.sin(t * 15) * .02); c.drawImage(im, i % 6 * w, oy + (i / 6 | 0) * h, w, h, -cx * h / cm, -h + 2 * h / cm, w, h); c.restore(); return true;
+}
 function cat(c, kind, x, y, up, t, happy) { // asoma desde y hacia arriba; up 0..1
+  const b = img[kind + "3d"]; if (b) { if (up < .02) return; const [oy, w, h] = BUSTO, e = 74 / h; c.save(); c.beginPath(); c.rect(x - 90, y - 160, 180, 160); c.clip(); c.translate(x, y + 74 * (1 - up) + 8); c.rotate(Math.sin(t * 1.4 + (kind === "lola" ? 2 : 0)) * .025 + (happy > 0 ? Math.sin(t * 16) * .05 : 0)); c.scale(e, e * (1 + Math.sin(t * 2.2) * .012)); c.drawImage(b, 0, oy, w, h, -w / 2, -h, w, h); c.restore(); return; }
   const im = img[kind], s = .165, w = im.width * s, h = im.height * s; if (up < .02) return; c.save(); c.beginPath(); c.rect(x - 90, y - 160, 180, 160); c.clip(); c.translate(x, y + h * (1 - up) + 1); c.rotate(Math.sin(t * 1.4 + (kind === "lola" ? 2 : 0)) * .025 + (happy > 0 ? Math.sin(t * 16) * .05 : 0)); c.scale(1, 1 + Math.sin(t * 2.2) * .012); c.drawImage(im, kind === "rubio" ? -w * .66 : -w * .4, -h, w, h); c.restore();
 }
 /** Imagen a sangre, recortada para llenar la pantalla. */
@@ -105,5 +112,5 @@ function cover(c, im, W, t) {
   const z = 1.03 + Math.sin(t * .12) * .018, k = VH / im.height * z, w = im.width * k, h = im.height * k; c.fillStyle = "#120b1c"; c.fillRect(0, 0, W, VH); c.drawImage(im, 0, (VH - h) * .12, w, h);
   const x = Math.min(w, W), a = x * .62, g = c.createLinearGradient(a, 0, x * .99, 0); g.addColorStop(0, "rgba(18,11,28,0)"); g.addColorStop(.55, "rgba(18,11,28,.72)"); g.addColorStop(1, "#120b1c"); c.fillStyle = g; c.fillRect(a, 0, W, VH);
 }
-window.Pintura = { U, TOP, TILE_H, roadTex, VH, YO, SC, K, img, ready, back, couple, moto, cat, cover, cadence, get figuras() { return !!(img.tronco && img.zapato); } };
+window.Pintura = { U, TOP, TILE_H, roadTex, VH, YO, SC, K, img, ready, back, couple, moto, cat, gato, cover, cadence, get figuras() { return !!(img.tronco && img.zapato); } };
 })();

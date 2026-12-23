@@ -41,7 +41,7 @@ with Grupo('arb2',6.4): arbol(18.4,6.4,'roble1',5.6,rz=2.2); alcorque(18.4,6.4)
 with Grupo('arb3',6.4): arbol(45.5,6.4,'fresno1',6.2,rz=3); alcorque(45.5,6.4); arbol(53.5,6.4,'roble1',5.7,rz=.5); alcorque(53.5,6.4)
 with Grupo('mob',5.4): farola(7.8,5.6); banco(13.2,5.4); farola(16,5.6); papelera(14.8,5.4); buzon(21.3,5.4)
 with Grupo('kiosco',6): # la churrería, en primer plano, con su terraza
-    g=G('ki'); pd=ladrillo(0xa45a3e,0x8a4530); X0,X1=30.2,38.2; [g.box(pd,X,X+.5,5.95,6.4,0,3.95) for X in(X0-.5,X1)]; g.box(pd,X0-.5,X1+.5,5.95,6.4,3.55,4.0); g.box(yeso(0xe6dccb,.2),X0-.5,X1+.5,6.4,9.9,3.6,3.95); g.box(yeso(0xe6dccb,.2),X0-.5,X0-.1,6.4,9.9,0,3.6); g.box(yeso(0xe6dccb,.2),X1+.1,X1+.5,6.4,9.9,0,3.6); tejas(g,X0-.8,X1+.8,5.55,8.2,3.98,4.9); g.fin(.006); churreria(X0,X1,6.1)
+    g=G('ki'); pd=ladrillo(0xa45a3e,0x8a4530); X0,X1=30.2,38.2; [g.box(pd,X,X+.5,5.95,6.4,0,3.55) for X in(X0-.5,X1)]; g.box(pd,X0-.5,X1+.5,5.95,6.4,3.55,4.0); g.box(yeso(0xe6dccb,.2),X0-.5,X1+.5,6.4,9.9,3.6,3.95); g.box(yeso(0xe6dccb,.2),X0-.5,X0-.1,6.4,9.9,0,3.6); g.box(yeso(0xe6dccb,.2),X1+.1,X1+.5,6.4,9.9,0,3.6); tejas(g,X0-.8,X1+.8,5.55,8.2,3.98,4.9); g.fin(.006); churreria(X0,X1,6.1)
     caballete(39.6,4.6,'Churros','y chocolate')
 with Grupo('mesas',4): terraza(32,3.9,0xb52a22,sombrilla=0); terraza(35.6,4.1,0xb52a22,sombrilla=0)
 with Grupo('mob2',5.4): farola(26.5,5.6); farola(41.6,5.6); banco(43.4,5.4); banco(49.2,5.4); farola(51.4,5.6)
