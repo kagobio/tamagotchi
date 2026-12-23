@@ -12,6 +12,6 @@ window.CONFIG = {
     const [tema, titulo] = x.split("|");
     return { tema, titulo, subtitulo: "", recuerdos: [1, 2, 3].map(n => ({ titulo: "Recuerdo " + n, fecha: "", texto: "Escribe aquí este recuerdo.", foto: "" })) };
   }),
-  // Sorpresa opcional al acabar, dentro de un regalo: sorpresa: { titulo, texto, video | audio | foto | vale: "…" }
+  // Sorpresa opcional al acabar, dentro de un regalo: sorpresa: { titulo, texto, carta | video | audio | foto | vale: "…" }
   cartaFinal: "Escribe aquí tu carta."
 };
