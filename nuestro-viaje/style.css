@@ -120,6 +120,14 @@ body:has(.dim:not(.hidden)) :is(#hud,#mapBtn,#mute,#hint,#placa),body:has(#chapt
 #fade::after{content:"Llegando…";position:absolute;inset:0;display:grid;place-content:center;font:400 clamp(38px,13vh,64px)/1 var(--mano);color:var(--rojo);opacity:0;transition:opacity .4s}.carga #fade::after{opacity:1}
 #rotate{display:none;position:fixed;inset:0;background:var(--rojo);color:#fff;place-content:center;justify-items:center;gap:10px;font:400 34px/1 var(--mano)}#rotate p{margin:0}#rotate svg{width:92px}
 @media (orientation:portrait) and (max-width:700px){#rotate{display:grid}}
+#rotate small{font:700 16px/1.35 Nunito,sans-serif;text-align:center;max-width:260px}
+/* Primera visita desde el navegador: cómo dejarlo como app */
+#instala{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--papel);color:var(--ink);display:grid;grid-template-rows:minmax(0,1fr) auto;padding-top:var(--st)}#instala.hidden{display:none}
+#instala>img{width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 25%}#instala>div{padding:20px max(24px,var(--sr)) max(18px,calc(var(--sb) + 8px)) max(24px,var(--sl));display:flex;flex-direction:column;align-items:center;gap:14px}
+#instala h2{margin:0;font:400 clamp(32px,9vw,40px)/1.02 var(--mano);color:var(--rojo);text-align:center;text-wrap:balance}
+#instala ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:12px;width:min(100%,360px)}#instala ol.hidden{display:none}#instala li{counter-increment:n;position:relative;padding-left:40px;font:700 18px/1.35 Nunito,sans-serif}#instala li::before{content:counter(n);position:absolute;left:6px;top:-3px;font:400 34px/1 var(--mano);color:var(--rojo)}#instala li svg{width:24px;height:24px;vertical-align:-5px;color:var(--rojo)}#instala li small{display:block;font:600 15px/1.35 Nunito,sans-serif;color:var(--gris)}
+#inYa{margin:0;font:700 18px/1.35 Nunito,sans-serif}
+@media (orientation:landscape){#instala{grid-template:minmax(0,1fr)/40% minmax(0,1fr)}#instala>div{justify-content:center;gap:10px;padding-block:12px}#instala h2{font-size:clamp(28px,9vh,36px)}#instala ol{gap:7px}}
 .caja #chat,.caja .dim,.caja #title{box-shadow:none}
 @media (max-width:740px){.dim>.card{column-gap:16px}.card>p{font-size:14.500px;line-height:1.32}.btn{padding-inline:24px}#final h3{font-size:36px}#final .btn{font-size:24px;padding-inline:18px}#final>.card{column-gap:12px}#clock{gap:4px 6px}#clock b{font-size:27px}#clock span{font-size:12px}}
 @media (max-height:310px){.phone{gap:0 18px}#chatPic{width:70px;height:70px}.phone b{font-size:30px}#chatLog{gap:8px}.dim>.card{min-height:92px}}

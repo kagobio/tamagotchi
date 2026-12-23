@@ -317,7 +317,18 @@ let media = 16, espera = 0, last = performance.now(), failed = "";
 (function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); espera = 0; }
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
   S.dt = dt; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
+/** Lo que no está en el repositorio (historia, fotos, personajes) también se guarda para jugar sin conexión. */
+function propios() { const l = new Set(["historia.js"]); performance.getEntriesByType("resource").forEach(e => { const u = e.name.split("?")[0]; if (/\/(personajes|fotos|canciones)\//.test(u)) l.add(u); }); CFG.capitulos.forEach(c => c.recuerdos.forEach(m => m.foto && l.add(m.foto))); return [...l]; }
+/** Abierto en el navegador del móvil (por ejemplo, desde el NFC): primero, cómo dejarlo como app. */
+function instala() {
+  const app = navigator.standalone || ["fullscreen", "standalone"].some(m => matchMedia(`(display-mode:${m})`).matches), movil = matchMedia("(pointer:coarse)").matches; let no = 0; try { no = sessionStorage.getItem("nv-aqui"); } catch (e) {}
+  if (app || !movil || no || self !== top || q.has("cap")) return false;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1; $("inIos").classList.toggle("hidden", !ios); $("inAnd").classList.toggle("hidden", ios); $("inFoto").onerror = e => e.target.remove(); show("instala");
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); hide("inAnd"); show("inBtn"); $("inBtn").onclick = () => { e.prompt(); e.userChoice.then(r => { if (r.outcome === "accepted") hide("inBtn"); else { hide("inBtn"); show("inAnd"); } }); }; });
+  addEventListener("appinstalled", () => { hide("inBtn"); hide("inAnd"); show("inYa"); });
+  $("inNo").onclick = () => { try { sessionStorage.setItem("nv-aqui", 1); } catch (e) {} hide("instala"); }; return true;
+}
 try { // en un visor aislado, solo leer navigator.serviceWorker ya da error
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("sw.js").catch(() => {}); setTimeout(() => navigator.serviceWorker.ready.then(r => r.active.postMessage("escenas")).catch(() => {}), 25000); }
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("sw.js").catch(() => {}); const guarda = () => navigator.serviceWorker.ready.then(r => r.active.postMessage({ guarda: propios() })).catch(() => {}); if (instala()) guarda(); else setTimeout(guarda, 12000); }
 } catch (e) { /* sin modo sin conexión */ }
 })();
