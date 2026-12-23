@@ -4,7 +4,7 @@
 "use strict";
 const VH = 540, YO = 104, U = 1250 / 1920, TOP = -90, TILE_H = 967 * U, img = {};
 const load = (k, src) => new Promise(r => { const i = new Image(); i.onload = () => { img[k] = i; r(); }; i.onerror = () => r(); i.src = src; });
-const ready = Promise.all([...["madrid", "noche", "granada-lejos", "granada-cerca", "barrio", "dolomitas", "casa"].map(k => load(k, `pintura/${k}.webp`)), ...["tronco", "zapato", "retrato", "rubio", "lola", "rubio3d", "lola3d"].map(k => load(k, `personajes/${k}.webp`))]);
+const ready = Promise.all([...["madrid", "noche", "granada-lejos", "granada-cerca", "barrio", "dolomitas", "casa", "barra"].map(k => load(k, `pintura/${k}.webp`)), ...["tronco", "zapato", "retrato", "rubio", "lola", "rubio3d", "lola3d", "rotulo-1", "rotulo-2"].map(k => load(k, `personajes/${k}.webp`))]);
 // wash: velo de luz al empezar y al acabar el capítulo. tint: luz de la escena sobre las figuras.
 const SC = {
   madrid: { tile: "madrid", world: 6400, wash: ["255,190,110", 0, .16], tint: ["#ffb870", .05] },

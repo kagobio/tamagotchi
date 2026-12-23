@@ -1,5 +1,5 @@
 /** Los juegos de cada lugar. Todos comparten portada, cuenta atrás, marcador y estrellas; cada uno pone sus reglas.
-    metro (Madrid) · brindis (primera cita) · cuadros y moto (en moto) · churros (Prosperidad) · guitarra (Granada) · torre (Legazpi) · curvas (Dolomitas) · baile (boda) · gatos (casa). */
+    metro (Madrid) · brindis y cena (primera cita) · cuadros y moto (en moto) · churros (Prosperidad) · guitarra (Granada) · torre (Legazpi) · curvas (Dolomitas) · baile (boda) · gatos (casa). */
 (() => {
 "use strict";
 const TAU = Math.PI * 2, $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, az = n => Math.random() * n | 0, sale = t => 1 - (1 - clamp(t)) ** 3;
@@ -245,6 +245,61 @@ const RONDAS = 5, brindis = {
   }
 };
 
+// ───────────── La cena: ella no para y a él no le entra nada ─────────────
+const DN = 40, FRESCO = 2.3, TIBIO = 5, platos = {}, cena = {
+  titulo: "La cena", pista: "Uno de los dos no prueba bocado de los nervios y la otra no para. Toca los platos para pasárselos antes de que se amontonen. Recién servidos valen el triple.", capas: "mesa",
+  fijo() {
+    const k = 1.6, v = lona(W * k, H * k), c = v.getContext("2d"), im = window.Pintura && Pintura.img.barra, ty = this.ty(); c.scale(k, k); c.fillStyle = "#6a4428"; c.fillRect(0, 0, W, H); if (im) { const z = Math.max(W / im.width, (ty + 30) / im.height); c.drawImage(im, (W - im.width * z) / 2, ty + 30 - im.height * z, im.width * z, im.height * z); }
+    const g = c.createLinearGradient(0, 0, 0, ty); g.addColorStop(0, "rgba(30,14,20,.1)"); g.addColorStop(1, "rgba(30,14,20,.42)"); c.fillStyle = g; c.fillRect(0, 0, W, ty); return v;
+  },
+  ty: () => H * .56, sp: () => Math.min(168, W * .142),
+  sitio(i) { const f = i % 2, n = i >> 1; return { x: W / 2 - 74 - n * this.sp() - f * 34, y: f ? 484 : 376, s: f ? 1.06 : .9 }; },
+  suyo: i => [{ x: W / 2 + 158, y: 380, s: .96 }, { x: W / 2 + 104, y: 488, s: 1.02 }, { x: W / 2 + 274, y: 488, s: 1.02 }][i],
+  pila: () => ({ x: W / 2 + Math.min(430, W * .385), y: 420 }),
+  nueva(e) { Object.assign(e, { el: Array(6).fill(null), ella: [], pts: 0, n: 0, racha: 0, max: 0, sig: .2, bite: 0, tb: .5, fiesta: 0, vacia: 0, vuela: [], frios: 0, ult: -1, mano: 0 }); },
+  pon(e) { const l = e.el.map((p, i) => p ? -1 : i).filter(i => i >= 0); let k = az(5); if (k === e.ult) k = (k + 1) % 5; e.ult = k;
+    if (!l.length) { let j = 0; e.el.forEach((p, i) => { if (p.t > e.el[j].t) j = i; }); const s = this.sitio(j); e.frios++; e.racha = 0; e.pts = Math.max(0, e.pts - 3); io.mal(); dice("Se ha quedado frío", s.x, s.y - 60, "#ff9a7a", 30, 1.1); e.el[j] = null; l.push(j); }
+    const i = l[0], s = this.sitio(i); e.el[i] = { k, t: 0, q: 3, x: -120, y: s.y, s: s.s, mal: 0 }; io.nota(880, 0, .03, .08, "sine"); },
+  pasa(e, i) { const p = e.el[i]; if (e.ella.length >= 3) { p.mal = 1; io.nota(160, 0, .06, .16); dice("Tiene la boca llena", p.x, p.y - 62, "#fff6e6", 28, .8); return; }
+    e.el[i] = null; const n = p.t < FRESCO ? 3 : p.t < TIBIO ? 2 : 1; e.pts += n; e.racha = n === 3 ? e.racha + 1 : 0; e.max = Math.max(e.max, e.racha); e.ella.push(p); io.pick(e.racha); dice(n === 3 ? "¡Recién hecho! +3" : "+" + n, p.x, p.y - 62, n === 3 ? "#ffd65c" : "#fff6e6", n === 3 ? 32 : 30, .8); if (e.racha && e.racha % 8 === 0) { e.fiesta = 5; io.chime(4); dice("¡Hambre voraz!", W / 2, H * .5, "#ffd65c", 46, 1.6); } },
+  toca(e, x, y) { let b = -1, bd = 104; e.el.forEach((p, i) => { if (!p) return; const d = Math.hypot(p.x - x, (p.y - 12 - y) * 1.3); if (d < bd) { bd = d; b = i; } }); if (b >= 0) this.pasa(e, b); },
+  tecla(e, k) { if (k !== " " && k !== "Enter" && k !== "ArrowRight") return false; let b = -1; e.el.forEach((p, i) => { if (p && (b < 0 || p.t < e.el[b].t)) b = i; }); if (b >= 0) this.pasa(e, b); return true; },
+  update(e, dt) {
+    const u = e.t / DN, va = (p, s) => { const k = 1 - Math.exp(-dt * 11); p.x += (s.x - p.x) * k; p.y += (s.y - p.y) * k; p.s += (s.s - p.s) * k; p.mal = Math.max(0, p.mal - dt * 3); };
+    e.fiesta = Math.max(0, e.fiesta - dt); e.bite = Math.max(0, e.bite - dt * (e.fiesta ? 4.4 : 3)); if ((e.sig -= dt) <= 0) { this.pon(e); e.sig = lerp(1.45, .92, u) * (.8 + Math.random() * .4); }
+    e.el.forEach((p, i) => { if (p) { p.t += dt; va(p, this.sitio(i)); } }); e.ella.forEach((p, i) => va(p, this.suyo(i)));
+    const p = e.ella[0]; if (p) { e.vacia = 0; if ((e.tb -= dt) <= 0) { e.tb = e.fiesta ? .2 : .36; e.bite = 1; e.mano = p.k; io.bocado(e.n); const s = this.suyo(0); for (let i = 0; i < 5; i++) R.fx.push({ x: s.x, y: s.y - 20, vx: (Math.random() - .5) * 220, vy: -70 - Math.random() * 150, g: 620, life: .5, c: ["#f3d37a", "#c8402e", "#e9b45a", "#7fa04a"][i % 4], r: 2 + Math.random() * 2.5 }); if (--p.q <= 0) { e.ella.shift(); e.n++; e.vuela.push({ x: p.x, y: p.y, t: 0 }); } } } else e.vacia += dt;
+    e.vuela = e.vuela.filter(v => { if ((v.t += dt * 2.6) < 1) return true; io.nota(1320 + (e.n % 5) * 90, 0, .05, .12, "sine"); return false; });
+    if (e.t >= DN) acaba(e.n >= 26 ? 3 : e.n >= 17 ? 2 : 1, e.n >= 26 ? "¡No ha dejado ni las migas!" : e.n >= 17 ? "¡Qué buen saque!" : "Se ha quedado con hambre", `Ella, ${e.n} platos. Él, ninguno.`, e.pts);
+  },
+  /** Cada ración se pinta una vez por cantidad (q: 3 llena, 0 vacía). */
+  plato(k, q) {
+    const id = k + "-" + q; if (platos[id]) return platos[id]; const v = platos[id] = lona(420, 280), c = v.getContext("2d"), el = (x, y, a, b, col, r = 0) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, r, 0, 7); c.fill(); }; let sm = k * 97 + 13; const r = () => (sm = sm * 16807 % 2147483647) / 2147483647, rad = (x, y, R0, a, b) => { const g = c.createRadialGradient(x - R0 * .3, y - R0 * .4, 1, x, y, R0); g.addColorStop(0, a); g.addColorStop(1, b); return g; }; c.translate(210, 160);
+    el(8, 26, 184, 74, "rgba(20,8,6,.35)"); el(0, 13, 180, 76, "#b9b3a8"); el(0, 6, 180, 76, rad(0, 0, 200, "#ffffff", "#dcd6ca")); c.strokeStyle = "#1d4fae"; c.lineWidth = 4; c.beginPath(); c.ellipse(0, 6, 168, 69, 0, 0, 7); c.stroke(); el(0, 9, 132, 52, "#e6e0d4"); el(0, 12, 130, 50, "#faf7f0");
+    if (!q) { for (let i = 0; i < 12; i++) el((r() - .5) * 190, 10 + (r() - .5) * 60, 2 + r() * 3, 1.6 + r() * 2, ["#d9a860", "#b9764a"][i % 2]); return v; }
+    const van = (n, f) => { const m = Math.ceil(n * q / 3), l = Array.from({ length: n }, (_, i) => i); for (const i of l) { const s = [r(), r(), r()]; if (i >= n - m) f(i, s); } };
+    if (k === 0) van(6, (i, s) => { const a = -1 + i * .4, x = Math.sin(a) * 84, y = 8 - Math.cos(a) * 26 + i % 2 * 5; c.save(); c.translate(x, y); c.rotate(a * .5); c.fillStyle = "#c98f34"; c.beginPath(); c.moveTo(-40, 22); c.lineTo(36, 26); c.lineTo(36, 4); c.lineTo(-40, 0); c.fill(); const g = c.createLinearGradient(0, -40, 0, 24); g.addColorStop(0, "#fff0b4"); g.addColorStop(1, "#eec25c"); c.fillStyle = g; c.beginPath(); c.moveTo(-40, 14); c.lineTo(36, 18); c.lineTo(4, -38); c.closePath(); c.fill(); c.fillStyle = "#e2ae48"; c.beginPath(); c.moveTo(-40, 14); c.lineTo(36, 18); c.lineTo(36, 26); c.lineTo(-40, 22); c.fill(); for (let j = 0; j < 4; j++) el(-16 + j * 11, 4 - (j % 2) * 10, 3, 2, "rgba(190,130,40,.5)"); c.restore(); });
+    if (k === 1) van(12, (i, s) => { const f = i / 4 | 0, x = -78 + (i % 4) * 50 + f * 8, y = -14 + f * 22; el(x + 2, y + 5, 33, 18, "rgba(60,10,8,.4)"); el(x, y, 33, 18, "#7c1a16"); el(x, y - 1, 30, 16, rad(x, y, 34, "#d8493c", "#a52a22")); for (let j = 0; j < 7; j++) el(x + Math.cos(j * 2.4 + s[0] * 6) * (6 + j * 3), y - 1 + Math.sin(j * 2.4 + s[0] * 6) * (3 + j * 1.5), 3 + s[1] * 1.5, 2, "rgba(255,226,206,.85)"); });
+    if (k === 2) { c.fillStyle = "#8f979d"; c.beginPath(); c.roundRect(-108, -34, 216, 78, 34); c.fill(); c.fillStyle = "#dfe4e7"; c.beginPath(); c.roundRect(-108, -42, 216, 74, 34); c.fill(); c.fillStyle = "#c86a1c"; c.beginPath(); c.roundRect(-99, -36, 198, 60, 28); c.fill(); van(7, (i, s) => { const x = -72 + i * 24, y = -8 + (i % 2) * 8; el(x, y + 3, 21, 14, "#7a3208", -.5); el(x, y, 20, 13, rad(x, y, 22, "#ffb050", "#d8661a"), -.5); el(x + 3, y + 2, 9, 4, "#5a2408", -.5); el(x - 5, y - 6, 5, 2, "rgba(255,255,255,.7)", -.5); }); c.fillStyle = "rgba(255,220,150,.22)"; c.beginPath(); c.roundRect(-99, -36, 198, 60, 28); c.fill(); }
+    if (k === 3) van(3, (i, s) => { const x = -74 + i * 74, y = 6 - (i % 2) * 14; el(x, y + 14, 40, 18, "#8a5420"); el(x, y + 6, 40, 19, "#d9a05a"); el(x, y + 2, 36, 16, "#f7e2b4"); el(x - 4, y - 7, 28, 12, "#a83224", -.2); el(x + 5, y - 13, 25, 10, "#d65242", .2); c.strokeStyle = "rgba(255,226,210,.8)"; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 14, y - 13); c.quadraticCurveTo(x + 4, y - 20, x + 24, y - 12); c.stroke(); c.strokeStyle = "#c8a064"; c.lineWidth = 4; c.beginPath(); c.moveTo(x + 2, y - 12); c.lineTo(x + 10, y - 74); c.stroke(); el(x + 4, y - 32, 13, 12, rad(x + 4, y - 32, 14, "#c4d468", "#6d8a2a")); el(x + 1, y - 34, 3, 3, "#d8402e"); });
+    if (k === 4) van(15, (i, s) => { const f = i / 5 | 0, x = -72 + (i % 5) * 36 + (f % 2) * 14 + s[0] * 6, y = -18 + f * 21 + s[1] * 5, n = i % 4 === 1; el(x + 2, y + 6, 18, 9, "rgba(40,40,10,.35)"); el(x, y, 18, 14, n ? rad(x, y, 19, "#7a4a5c", "#2c1420") : rad(x, y, 19, "#cfdc74", "#6a8426")); if (!n) el(x + 5, y - 2, 4, 4, "#d8402e"); el(x - 6, y - 5, 4, 2.4, "rgba(255,255,255,.75)"); });
+    return v;
+  },
+  draw(e, c, elenco) {
+    const ty = this.ty(), out = { x: W / 2, y: ty, t: e.t, el: 0, ella: Math.sin(Math.min(1, e.bite) * Math.PI), pica: "", fiesta: e.fiesta > 0 || R.fase === "fin", nervios: R.fase === "fin" ? 0 : 1, z: e.z = lerp(e.z || 1.02, R.fase === "intro" || R.fase === "fin" ? 1.02 : 1.36, .09) }; if (R.fase !== "juego") out.t = performance.now() / 1000; elenco.come(c, out);
+    if (out.boca && out.boca.el && R.fase === "juego") for (let i = 0; i < 3; i++) { const u = (e.t * .7 + i / 3) % 1, [x, y] = out.boca.el; c.globalAlpha = Math.sin(u * Math.PI) * .9; c.fillStyle = "#bfe6ff"; c.strokeStyle = "#4a9ad0"; c.lineWidth = 1.5; c.beginPath(); const gx = x + (i === 1 ? 56 : -56) - (i === 1 ? -1 : 1) * u * 14, gy = y - 78 + i * 9 + u * u * 46; c.moveTo(gx, gy - 11); c.quadraticCurveTo(gx + 8, gy + 2, gx, gy + 6); c.quadraticCurveTo(gx - 8, gy + 2, gx, gy - 11); c.fill(); c.stroke(); } c.globalAlpha = 1;
+    if (e.bite > .15 && out.mano && out.mano.ella) { const m = out.mano.ella, b = out.boca.ella, k = Math.min(1, out.ella * 1.2) * .7, x = m[0] + (b[0] - m[0]) * k, y = m[1] + (b[1] + 14 - m[1]) * k; c.fillStyle = ["#f3cf6c", "#c23a2e", "#e8842a", "#e2b06a", "#9ab044"][e.mano]; c.strokeStyle = "rgba(60,20,10,.45)"; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 15, 10, .3, 0, 7); c.fill(); c.stroke(); }
+    // barra de madera con el canto claro
+    const g = c.createLinearGradient(0, ty, 0, H); g.addColorStop(0, "#7a4a2a"); g.addColorStop(.1, "#8d5733"); g.addColorStop(1, "#4a2816"); c.fillStyle = g; c.fillRect(0, ty, W, H - ty); c.strokeStyle = "rgba(40,18,8,.3)"; c.lineWidth = 2; for (let i = 0; i < 9; i++) { c.beginPath(); for (let x = 0; x <= W + 40; x += 40) c.lineTo(x, ty + 20 + i * 27 + Math.sin(x * .008 + i * 1.9) * (3 + i * .6)); c.stroke(); } c.fillStyle = "rgba(255,226,180,.55)"; c.fillRect(0, ty, W, 3); luz(c, W / 2 + 160, 400, 230, "#ffc070", .22);
+    const P = this.pila(), pila = Math.min(16, e.n - e.vuela.length); for (let i = 0; i < Math.max(0, pila); i++) c.drawImage(this.plato(0, 0), P.x - 84 + Math.sin(i * 2.3) * 5, P.y - 66 - i * 9, 168, 112);
+    const pinta = (p, mio) => { const s = p.s * .4, x = p.x + Math.sin(p.mal * 22) * 7 * p.mal, w = 420 * s; if (mio && p.t < FRESCO && p.x > 0) luz(c, x, p.y, 96, "#ffd65c", .3); c.globalAlpha = 1; c.drawImage(this.plato(p.k, p.q), x - w / 2, p.y - 160 * s, w, 280 * s); if (mio && p.t < FRESCO) for (let j = 0; j < 3; j++) { const u = (e.t * .8 + j / 3) % 1; c.strokeStyle = `rgba(255,255,255,${.6 * (1 - u) * (1 - p.t / FRESCO * .5)})`; c.lineWidth = 3.5; c.lineCap = "round"; c.beginPath(); const a = x - 20 + j * 20, b = p.y - 30 - u * 34; c.moveTo(a, b); c.quadraticCurveTo(a + 8, b - 9, a, b - 18); c.stroke(); } };
+    const l = [...e.el.filter(Boolean).map(p => [p, 1]), ...e.ella.map(p => [p, 0])].sort((a, b) => a[0].y - b[0].y); for (const [p, m] of l) pinta(p, m);
+    for (const v of e.vuela) { const u = sale(v.t), y = P.y - 10 - pila * 9; c.drawImage(this.plato(0, 0), lerp(v.x, P.x, u) - 84, lerp(v.y, y, u) - 56 - Math.sin(v.t * Math.PI) * 70, 168, 112); }
+    if (R.fase === "juego" && e.vacia > .5) Art.rotulo(c, "Mesa vacía", W / 2 + 160, 392, 26, "#e8402f"); if (R.fase === "juego" && e.t < 4 && !e.n && !e.ella.length) Art.rotulo(c, "Pásale los platos", W / 2 - 150, 428, 26);
+    marcador(c, e.n + (e.n === 1 ? " plato" : " platos"), 1 - e.t / DN, 1 - e.t / DN < .25 ? "#e8402f" : "#ffb347", e.racha > 2 ? "Racha " + e.racha : "");
+  }
+};
+
 // ───────────── Churros para todos ─────────────
 const DC = 45, HUECOS = 6, CRUDO = 3, HECHO = 5.4, churros = {
   titulo: "Churros para todos", pista: "Toca la sartén para echar un churro y sácalo cuando esté dorado: ni crudo ni quemado. Cada seis churros, mesa servida.", capas: "mesa",
@@ -298,7 +353,7 @@ const PASO = [["ArrowLeft", "#ff6a8a", 392, -1, 0], ["ArrowUp", "#ffc24a", 494, 
 };
 
 // ───────────── Armazón ─────────────
-const J = { metro, brindis, cuadros, moto, churros, guitarra, torre, curvas, baile, gatos };
+const J = { metro, brindis, cena, cuadros, moto, churros, guitarra, torre, curvas, baile, gatos };
 const estrellas = n => [0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="M12 2l3 6.600 7.200.8-5.400 4.900 1.500 7.100L12 17.800 5.700 21.400l1.500-7.100L1.800 9.400 9 8.600z"/></svg>`).join("");
 function start(id, opts) { io = opts; R = { id, j: J[id], e: null, fase: "intro", t: 0, cuenta: 3, fx: [], rec: opts.record || null }; monta(); $("rtT").textContent = R.j.titulo; $("rtP").textContent = R.j.pista; $("rtS").innerHTML = R.rec ? estrellas(R.rec[0]) : ""; $("rtGo").textContent = "Jugar"; $("rtGo").classList.remove("otra"); $("rtEnd").classList.toggle("hidden", !R.rec); $("reto").classList.remove("hidden"); $("rtGo").focus({ preventScroll: true }); }
 function monta() { R.e = { t: 0 }; R.j.nueva(R.e); R.t = 0; R.fx = []; }
@@ -311,5 +366,5 @@ function update(dt) {
 }
 function draw(c, w, h, elenco) { if (!R) return; W = w; H = h; c.save(); R.j.draw(R.e, c, elenco); c.restore(); for (const f of R.fx) { c.globalAlpha = clamp(f.life * 2.2); if (f.txt) texto(c, f.txt, clamp(f.x, 90, W - 90), f.y, f.px, f.c); else if (f.cora) corazon(c, f.x, f.y, .9, f.c); else { c.fillStyle = f.c; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.fill(); } } c.globalAlpha = 1; if (R.fase === "listo") texto(c, String(Math.max(1, Math.ceil(R.cuenta))), W / 2, H * .47, 130, "#ffd65c"); }
 const vivo = () => R && R.fase === "juego";
-window.Retos = { start, update, draw, toca: (x, y) => vivo() && R.j.toca(R.e, x, y), mueve: (x, y) => vivo() && R.j.mueve && R.j.mueve(R.e, x, y), suelta: () => vivo() && R.j.suelta && R.j.suelta(R.e), tecla: k => vivo() ? R.j.tecla(R.e, k) : false, sueltaTecla: k => vivo() && R.j.sueltaTecla && R.j.sueltaTecla(R.e, k), get activo() { return !!R; }, get capas() { return R && R.j.capas; }, fijo: (w, h) => { W = w; H = h; return R.j.fijo(); }, fondo(w, h) { return R && R.j.fondo ? (R.j.fondo(R.e, w, h), true) : false; }, mide: (w, h) => { W = w; H = h; }, nombre: id => ({ metro: "Mensaje en el metro", cuadros: "Los cuadros", moto: "Dar una vuelta en moto", guitarra: "Tocar la guitarra", torre: "La mudanza", curvas: "Conducir la furgoneta", gatos: "Buscar a los gatos", brindis: "Pedir una ronda", churros: "Hacer churros", baile: "Salir a bailar", tacos: "Comer tacos" })[id], dbg: () => R };
+window.Retos = { start, update, draw, toca: (x, y) => vivo() && R.j.toca(R.e, x, y), mueve: (x, y) => vivo() && R.j.mueve && R.j.mueve(R.e, x, y), suelta: () => vivo() && R.j.suelta && R.j.suelta(R.e), tecla: k => vivo() ? R.j.tecla(R.e, k) : false, sueltaTecla: k => vivo() && R.j.sueltaTecla && R.j.sueltaTecla(R.e, k), get activo() { return !!R; }, get capas() { return R && R.j.capas; }, fijo: (w, h) => { W = w; H = h; return R.j.fijo(); }, fondo(w, h) { return R && R.j.fondo ? (R.j.fondo(R.e, w, h), true) : false; }, mide: (w, h) => { W = w; H = h; }, nombre: id => ({ metro: "Mensaje en el metro", cuadros: "Los cuadros", moto: "Dar una vuelta en moto", guitarra: "Tocar la guitarra", torre: "La mudanza", curvas: "Conducir la furgoneta", gatos: "Buscar a los gatos", brindis: "Pedir una ronda", cena: "Cenar", churros: "Hacer churros", baile: "Salir a bailar", tacos: "Comer tacos" })[id], dbg: () => R };
 })();
