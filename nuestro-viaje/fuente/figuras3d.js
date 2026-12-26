@@ -6,7 +6,7 @@ import { monte } from "./monte.js";
 import { boda } from "./boda.js";
 import { retoca, materiales } from "./retoque.js";
 import { buildBike, RADIO } from "./moto.js";
-import { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Group, Bone, Skeleton, SkinnedMesh, Mesh, BufferGeometry, BufferAttribute, MeshStandardMaterial, MeshPhysicalMaterial, Texture, SRGBColorSpace, Vector3, Quaternion, Matrix4, Color, DoubleSide, TorusGeometry, CylinderGeometry, SphereGeometry, BoxGeometry, TubeGeometry, CatmullRomCurve3, LatheGeometry, Vector2, ExtrudeGeometry, Shape } from "three";
+import { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Group, Bone, Skeleton, SkinnedMesh, Mesh, BufferGeometry, BufferAttribute, MeshStandardMaterial, MeshPhysicalMaterial, Texture, SRGBColorSpace, Vector3, Quaternion, Matrix4, Color, DoubleSide, TorusGeometry, CylinderGeometry, SphereGeometry, BoxGeometry, TubeGeometry, CatmullRomCurve3, LatheGeometry, Vector2, ExtrudeGeometry, Shape, ShaderChunk } from "three";
 
 const CM = 1.26, TAU = Math.PI * 2; // unidades del juego por centímetro
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => t * t * (3 - 2 * t);
@@ -82,6 +82,8 @@ function helmet(P, color, band, r) {
 }
 
 // ───────────── Dibujo ─────────────
+// El mismo color de cine que las calles, abriendo antes las sombras para no oscurecer la piel
+ShaderChunk.colorspace_fragment += "\n{ vec3 g = pow(max(gl_FragColor.rgb, vec3(0.0)), vec3(.86)); float l = dot(g, vec3(.3, .59, .11)); g = mix(vec3(l), g, 1.16); g = mix(g, g * g * (3.0 - 2.0 * g), .5); g += vec3(.03, .012, -.012) * smoothstep(.3, .8, l); gl_FragColor.rgb = max(g, vec3(0.0)); }\n";
 const FOV = 16; let last = 0, fino = 1, media = 16, calma = 0;
 /** Encaja el lienzo WebGL en una ventana del juego de w×h unidades centrada en x, con el suelo a `base` del borde inferior. */
 function blit(c, x, y, w, h, base, ex = 0, z = 1) {
@@ -149,7 +151,9 @@ function beso(c, p) {
   }
   const z = p.z || 1, h = p.h || 300 * z; blit(c, p.x, p.y, Math.min(p.w || 1e4, Math.ceil(330 * z / 420) * 420), h, p.h ? p.h - p.y : 24 * z, 0, z); const m = boca(him); p.boca = [p.x, p.y - m.y * CM * z];
 }
-let by = 1.3, spinA = 0, cielo, sol;
+let by = 1.3, spinA = 0, cielo, sol, farola;
+/** La farola o el escaparate por el que pasan: les dibuja el contorno y les da su color. */
+function foco(f) { if (!farola) return; const k = f ? f.k : 0; farola.intensity += (k * 5 - farola.intensity) * .12; if (f && k > .02) { farola.color.setRGB(...f.c); farola.position.set(f.dx * 100, f.z * 100, f.dx > 0 ? -110 : -90); } }
 /** Baña a las figuras con la luz de la escena. */
 function luz(col, f) { if (!cielo) return; const t = new Color(col); t.multiplyScalar(1 / Math.max(t.r, t.g, t.b, .01)); cielo.color.set(0xfff6ec).lerp(t, f * 1.5); sol.color.set(0xffeacb).lerp(t, f); cielo.intensity = 1.75 * (1 - f * .66); sol.intensity = 3 * (1 - f * .78); }
 /** p: x, y, dir, dist, walk, t, lift */
@@ -184,11 +188,11 @@ function comer(c, p) {
 async function init() {
   const X = window.TEX3D; if (!window.MODELO3D || !X) return false; const F = ["el-cara", "el-ropa", "el-pelo", "ella-cara", "ella-ropa", "ella-pelo"], ims = await Promise.all([...F.map(f => image(X[f])), image(X["el-tela"]), image(X["ella-tela"])]); if (ims.some(i => !i)) return false;
   R = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" }); R.setPixelRatio(1); R.setClearColor(0, 0); R.shadowMap.enabled = true;  R.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); ready = false; }); R.domElement.addEventListener("webglcontextrestored", () => { ready = true; });
-  scene = new Scene(); cam = new PerspectiveCamera(FOV, 1, 1, 3000); cielo = new HemisphereLight(0xfff6ec, 0x8f807c, 1.75); scene.add(cielo); const key = sol = new DirectionalLight(0xffeacb, 3); key.position.set(190, 330, 235); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 60, far: 800 }); key.shadow.bias = -.0006; key.shadow.normalBias = .45; key.shadow.radius = 3; key.target.position.set(0, 85, 0); scene.add(key, key.target); const rim = new DirectionalLight(0xffd2a0, 1.5); rim.position.set(-220, 180, -200); scene.add(rim);
+  scene = new Scene(); cam = new PerspectiveCamera(FOV, 1, 1, 3000); cielo = new HemisphereLight(0xfff6ec, 0x8f807c, 1.75); scene.add(cielo); const key = sol = new DirectionalLight(0xffeacb, 3); key.position.set(190, 330, 235); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 60, far: 800 }); key.shadow.bias = -.0006; key.shadow.normalBias = .45; key.shadow.radius = 3; key.target.position.set(0, 85, 0); scene.add(key, key.target); const rim = new DirectionalLight(0xffd2a0, 1.5); rim.position.set(-220, 180, -200); scene.add(rim); farola = new DirectionalLight(0xffc27a, 0); farola.target.position.set(0, 100, 0); scene.add(farola, farola.target);
   const T = {}; F.forEach((f, i) => T[f] = tex(ims[i])); T["el-tela"] = tex(ims[6], false); T["ella-tela"] = tex(ims[7], false); const buf = bytes(), H = window.MODELO3D.h.ch; him = person("him", H.him, buf, T); her = person("her", H.her, buf, T); window.MODELO3D.b = ""; bike = buildBike(scene);
   helmet(him, 0x101013, 0x34343a, [13, 15.6, 15.4, 0, 168, 2.8]); helmet(her, 0x101013, 0x34343a, [12.2, 13.9, 14.6, 0, 160.5, -3.2]); for (const [P, me] of [[him, true], [her, false]]) { const N = me ? "el" : "ella"; try { P.monte = monte(P, me, { cuerpo: P.malla.body, cara: P.malla.head, botas: P.malla.bota, bolso: P.malla.bolso, map: T[N + "-ropa"], normal: T[N + "-tela"], rizos: me ? P.hair[0] : null }); } catch (e) { console.warn("Sin ropa de montaña:", e.message); } P.paraBoda = { cuerpo: P.malla.body, cara: P.malla.head, botas: P.malla.bota, melena: P.malla.melena, map: T[N + "-ropa"], normal: T[N + "-tela"], quita: [P.malla.bolso, ...P.gafas] }; P.malla.body.geometry = P.malla.body.userData.fina; } bike.g.visible = false; scene.traverse(o => { if (o.isMesh && !(o.material.transparent)) o.castShadow = o.geometry !== him.malla.body.userData.base && o.geometry !== her.malla.body.userData.base, o.receiveShadow = o !== her.malla.melena; }); R.compile(scene, cam); ready = true; return true;
 }
 const safe = f => (c, p) => { try { f(c, p); } catch (e) { ready = false; console.warn("Figuras 3D desactivadas:", e.message); } };
 /** Conjunto de la pareja: "monte", "boda" (se cose la primera vez) o el de siempre. */
 const viste = c => { for (const P of [him, her]) if (P) { if (P.monte) P.monte(false); if (P.boda) P.boda(false); if (c === "boda" && !P.boda) { const B = P.malla.body; B.geometry = B.userData.base; try { P.boda = boda(P, P === him, P.paraBoda); } catch (e) { console.warn("Sin ropa de boda:", e.message); } B.geometry = B.userData.fina; } const f = P[c]; if (f && (c === "monte" || c === "boda")) f(true); } };
-window.Figuras = { luz, viste, get lienzo() { return R && R.domElement; }, ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple: safe(couple), moto: safe(moto), comer: safe(comer), beso: safe(beso), get ok() { return ready; }, get nitidez() { return fino; } };
+window.Figuras = { luz, foco, viste, get lienzo() { return R && R.domElement; }, ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple: safe(couple), moto: safe(moto), comer: safe(comer), beso: safe(beso), get ok() { return ready; }, get nitidez() { return fino; } };

@@ -72,7 +72,9 @@ body:has(.dim:not(.hidden)) :is(#hud,#mapBtn,#mute,#hint,#placa,#voz),body:has(#
 #mute,#mapBtn{position:fixed;top:max(8px,var(--st));right:max(14px,var(--sr));width:48px;height:48px;padding:10px;border:0;background:none;color:#fff;cursor:pointer;filter:drop-shadow(0 1px 3px rgba(var(--noche),.85));transition:opacity .3s}#mapBtn{right:calc(max(14px,var(--sr)) + 52px)}
 #mute .x,#mute.off .w{display:none}#mute.off .x{display:inline}.mini #mapBtn{display:none}
 /* Avisos y nombre del lugar: tiras de papel */
-#voz{position:fixed;left:50%;top:max(16px,var(--st));width:max-content;max-width:min(45vw,540px);text-align:center;text-wrap:balance;opacity:0;pointer-events:none;transform:translate(-50%,-8px) rotate(-.6deg);transition:opacity .28s,transform .45s var(--out);cursor:pointer}#voz.on{opacity:1;pointer-events:auto;transform:translate(-50%,0) rotate(-.6deg)}#voz span{background:var(--papel);color:var(--tinta);font-weight:700;font-size:clamp(16px,5vh,23px);line-height:1.62;padding:.16em .5em .2em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#voz{position:fixed;left:50%;top:max(12px,var(--st));width:max-content;max-width:min(calc(100vw - 256px - 2*max(var(--sl),var(--sr))),860px);padding:.5em 1em .55em;background:var(--papel);color:var(--tinta);box-shadow:0 6px 20px rgba(var(--noche),.4);font-weight:800;font-size:clamp(21px,6.200vh,38px);line-height:1.28;text-align:center;text-wrap:balance;opacity:0;pointer-events:none;transform:translate(-50%,-10px);transition:opacity .3s,transform .45s var(--out);cursor:pointer}#voz.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+/* Mientras se cuenta algo, el marcador se aparta para dejarle todo el sitio */
+body:has(#voz.on) #hud{opacity:0}
 #hint,#placa{position:fixed;left:50%;width:max-content;pointer-events:none;background:var(--papel);box-shadow:0 5px 16px rgba(var(--noche),.35);opacity:0;transition:opacity .3s,transform .5s var(--out)}
 #hint{bottom:max(16px,var(--sb));max-width:min(88vw,620px);padding:7px 20px 8px;font-size:clamp(15px,4.400vh,19px);line-height:1.25;font-weight:700;text-align:center;text-wrap:balance;transform:translate(-50%,16px) rotate(-.7deg)}#hint.on{opacity:1;transform:translate(-50%,0) rotate(-.7deg)}
 .tactil.juega #hint{max-width:calc(100vw - 420px - var(--sl) - var(--sr))}.mini #hint{bottom:auto;top:max(12px,var(--st))}
@@ -153,5 +155,5 @@ body:has(.dim:not(.hidden)) :is(#hud,#mapBtn,#mute,#hint,#placa,#voz),body:has(#
 @media (max-aspect-ratio:1/1){#title.pilas{grid-template:minmax(0,1.3fr) minmax(0,1fr)/1fr}#title.pilas .titlebox{padding:0 24px}}
 /* En la ficha, la foto siempre entera */
 #card.foto #cardImg{width:auto;height:auto;max-width:calc(100% - max(28px,var(--sr)));max-height:calc(100% - 30px);object-fit:contain;place-self:center;background:#fff;padding:clamp(7px,1.1vw,16px) clamp(7px,1.1vw,16px) clamp(20px,3.4vw,52px);box-shadow:0 1px 2px rgba(27,35,51,.18),0 14px 34px rgba(27,35,51,.2);transform:rotate(1.4deg);box-sizing:border-box}
-#card.foto>.card>p:not(#cardDate){font-size:clamp(17px,4.6vh,26px);line-height:1.4}#card.foto .btn{margin-top:.45em}
+#card.foto>.card>p:not(#cardDate){font-size:clamp(20px,5.600vh,34px);line-height:1.36;font-weight:700}#card.foto .btn{margin-top:.45em}
 #final:not(.sola) #letter{font:400 clamp(27px,8.6vh,50px)/1.16 var(--mano);text-wrap:balance}
