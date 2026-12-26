@@ -1,7 +1,7 @@
 /** Minijuego: comer todos los tacos posibles del plato giratorio antes de que acabe el tiempo. */
 (() => {
 "use strict";
-const TAU = Math.PI * 2, N = 9, DUR = 30, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, $ = id => document.getElementById(id);
+const TAU = Math.PI * 2, N = 9, DUR = 20, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, $ = id => document.getElementById(id);
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 let G = null, io = null; const lona = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 
@@ -66,7 +66,7 @@ function start(opts) {
 function go() { const fresh = G.fase === "fin"; if (fresh) { const o = { ...io, record: G.rec }; start(o); } G.fase = "listo"; G.cuenta = 3; $("takos").classList.add("hidden"); }
 function fin() {
   G.fase = "fin"; const nuevoRec = G.n > G.rec; G.rec = Math.max(G.rec, G.n); io.guarda(G.rec); io.chime(3);
-  $("tkT").textContent = G.n + (G.n === 1 ? " taco" : " tacos"); $("tkP").textContent = (G.n < 12 ? "Hoy veníais sin hambre." : G.n < 26 ? "Cena más que digna." : G.n < 42 ? "Habéis dejado la cocina temblando." : "Os van a poner una placa en la mesa.") + (nuevoRec ? " ¡Nuevo récord!" : " Vuestro récord: " + G.rec + "."); $("tkGo").textContent = "Otra ronda"; $("tkGo").classList.add("otra"); $("tkEnd").classList.remove("hidden");
+  $("tkT").textContent = G.n + (G.n === 1 ? " taco" : " tacos"); $("tkP").textContent = (G.n < 8 ? "Hoy veníais sin hambre." : G.n < 17 ? "Cena más que digna." : G.n < 28 ? "Habéis dejado la cocina temblando." : "Os van a poner una placa en la mesa.") + (nuevoRec ? " ¡Nuevo récord!" : " Vuestro récord: " + G.rec + "."); $("tkGo").textContent = "Otra ronda"; $("tkGo").classList.add("otra"); $("tkEnd").classList.remove("hidden");
   setTimeout(() => { if (G && G.fase === "fin") { $("takos").classList.remove("hidden"); $("tkEnd").focus({ preventScroll: true }); } }, 900);
 }
 const geo = (W, H) => ({ cx: W / 2, cy: H * .745, rx: Math.min(290, W * .4), ry: Math.min(290, W * .4) * .34 });

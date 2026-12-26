@@ -95,7 +95,7 @@ addEventListener("resize", resize); resize();
 function buildChapter(i) {
   S.chap = i; S.max = Math.max(S.max, i); WORLD = SC[CFG.capitulos[i].tema].world; S.gate.x = WORLD - 170;  const ch = CFG.capitulos[i], r = mk(97 + i * 31), n = ch.recuerdos.length;
   const sit = SITIO[ch.tema], ult = Math.max(...RETO[ch.tema].map((q, k) => q ? k : -1));
-  S.orbs = ch.recuerdos.map((m, k) => { const juego = m.juego || (sit.length === n ? RETO[ch.tema][k] : k === n - 1 ? RETO[ch.tema][ult] : "") || "", x = sit.length === n ? sit[k] : lerp(ch.tema === "casa" ? 600 : 1000, sit[sit.length - 1], k / Math.max(1, n - 1)); return { m, k, juego: juego === "tacos" && !m.rotulo ? "" : juego, x, y: GROUND - (juego ? 118 : k % 2 ? 205 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
+  S.orbs = ch.recuerdos.map((m, k) => { const juego = m.juego || (sit.length === n ? RETO[ch.tema][k] : k === n - 1 ? RETO[ch.tema][ult] : "") || "", x = sit.length === n ? sit[k] : lerp(ch.tema === "casa" ? 600 : 1000, sit[sit.length - 1], k / Math.max(1, n - 1)); return { m, k, juego: juego === "tacos" && !m.rotulo ? "" : juego, x, y: GROUND - (juego ? 118 : 105), ph: r() * 6, a: 0, got: S.foundSet.has(i + ":" + k) }; });
   S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
   S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map((c, k) => ({ ...c, k, at: S.gate.open ? 2 : 0, up: 0, happy: 0, wait: 0, x: S.gate.open ? -110 - k * 74 : c.spots[0], y: GROUND, dir: 1, v: 0, ph: k * .4, sube: 0 })) : [];
   if (["madrid", "prosperidad", "legazpi"].includes(ch.tema)) for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
@@ -113,7 +113,7 @@ const LG = {
 };
 $("mirOut").onclick = () => { hide("mirOut"); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; };
 /** Cartel de dónde estáis: cambia al pasar de un sitio a otro. */
-function zona(x) { const z = CFG.capitulos[S.chap].lugares; if (!z) return; let k = z[0]; for (const q of z) if (x >= q[0]) k = q; if (S.zona === k) return; S.zona = k; const calla = S.calla; S.calla = false; $("hudPlace").textContent = k[1]; $("placaT").textContent = k[1]; $("placaS").textContent = k[2]; if (S.mode === "play" && !calla) { $("placa").classList.add("on"); clearTimeout(zona.t); zona.t = setTimeout(() => $("placa").classList.remove("on"), 3200); } }
+function zona(x) { const z = CFG.capitulos[S.chap].lugares; if (!z) return; let k = z[0]; for (const q of z) if (x >= q[0]) k = q; if (S.zona === k) return; S.zona = k; const calla = S.calla; S.calla = false; $("hudPlace").textContent = k[1]; $("placaT").textContent = k[1]; $("placaS").textContent = k[2]; if (S.mode === "play" && !calla && Voz.libre) { $("placa").classList.add("on"); clearTimeout(zona.t); zona.t = setTimeout(() => $("placa").classList.remove("on"), 3200); } }
 /** Corazones por el camino: dibujan arcos que piden un salto. */
 function heartsFor(i, r) {
   S.hearts = []; const J = S.orbs.filter(o => o.juego).map(o => o.x); let n = 0; for (let x = 330; x < WORLD - 420; x += S.moto ? 430 : 330) { if (J.some(q => Math.abs(x + 80 - q) < 190)) continue; const kind = n++ % 3, m = kind === 2 ? 4 : 5; for (let j = 0; j < m; j++) { const u = j / (m - 1), y = kind === 0 ? 96 + Math.sin(u * Math.PI) * 98 : kind === 1 ? 62 : 92 + u * 82, id = i + ":" + S.hearts.length; S.hearts.push({ id, x: x + j * (S.moto ? 46 : 34), y: GROUND - y, got: S.hset.has(id), pop: 0 }); } }
@@ -139,12 +139,35 @@ async function playChat(ch) {
 async function trae(id) { if (!window.Calle || !Calle.ok) return; const p = Calle.carga(id).catch(() => {}), av = setTimeout(() => document.body.classList.add("carga"), 500); await Promise.race([p, wait(15000)]); clearTimeout(av); document.body.classList.remove("carga"); }
 const adelanta = i => { const c = CFG.capitulos[i]; if (c && window.Calle && Calle.ok) Calle.carga(c.tema).catch(() => {}); };
 async function startChapter(i, from) {
-  const seen = S.fin || i < S.max && S.revisit; S.mode = "intro"; S.auto = 0; await fade(true); hide("map"); hide("title"); hide("final"); hide("hud"); if (CFG.capitulos[i].chat && CFG.capitulos[i].chat.tras === undefined && !seen) await playChat(CFG.capitulos[i].chat); await trae(CFG.capitulos[i].tema); document.body.classList.add("cine");
+  const seen = S.fin || i < S.max && S.revisit; S.mode = "intro"; S.auto = 0; Voz.calla(); await fade(true); hide("map"); hide("title"); hide("final"); hide("hud"); if (CFG.capitulos[i].chat && CFG.capitulos[i].chat.tras === undefined && !seen) await playChat(CFG.capitulos[i].chat); await trae(CFG.capitulos[i].tema); document.body.classList.add("cine");
   buildChapter(i); const ch = CFG.capitulos[i]; $("cNum").textContent = "Capítulo " + (i + 1) + (ch.lugares ? ". " + ch.lugares[0][1] + ", " + ch.lugares[0][2] : ""); $("cTitle").textContent = ch.titulo; $("cSub").textContent = ch.subtitulo;
   if (from === "right") { S.p.x = WORLD + 30; S.p.dir = S.flip = -1; S.cam = Math.max(0, WORLD - S.W); }
   show("hud"); show("mute"); show("mapBtn"); show("chapter"); S.auto = from === "right" ? WORLD - 330 : 190; await fade(false); await wait(seen ? 1100 : 2300);
   $("chapter").classList.add("out"); await wait(500); hide("chapter"); $("chapter").classList.remove("out"); document.body.classList.remove("cine"); S.auto = 0; S.mode = "play"; S.zona = null; S.calla = true;
   setTimeout(() => adelanta(i + 1), 2500); S.revisit = false; hint(S.fin ? "Podéis ir a donde queráis" : espera() ? "Habéis quedado aquí. Ve a buscarla" : i ? "Encontrad los recuerdos de este lugar" : S.tactil ? "Muévete con las flechas y salta con la flecha de arriba" : "Flechas para caminar, espacio para saltar", 5000);
+}
+/** La voz que cuenta la historia mientras se camina: frases cortas, una detrás de otra. Tocarla pasa a la siguiente. */
+const Voz = {
+  q: [], t: 0, ya: null,
+  di(frases, fin) { (frases || []).forEach(s => this.q.push({ s })); if (fin) this.q.push({ fin }); },
+  get libre() { return !this.q.length && !this.ya; },
+  calla() { this.q = []; this.ya = null; this.t = 0; $("voz").classList.remove("on"); },
+  update(dt) {
+    if (this.ya && (this.t -= dt) > .3) return; if (this.ya) { $("voz").classList.remove("on"); if (this.t > 0) return; this.ya = null; }
+    const n = this.q.shift(); if (!n) return; if (n.fin) return n.fin(); this.ya = n; this.t = 1.7 + n.s.length * .054; $("placa").classList.remove("on"); $("vozT").textContent = n.s; $("voz").classList.add("on");
+  }
+};
+$("voz").onclick = () => { if (Voz.ya) Voz.t = Math.min(Voz.t, .3); };
+const contado = m => !!(m.antes || m.voz);
+/** Un recuerdo: lo de «antes» se oye al acercarse; luego el juego o la foto, si los hay; y «voz» se cuenta ya de camino. */
+function recuerdo(o) {
+  o.dicho = 1; const m = o.m, sigue = () => { if (m.foto || !contado(m)) return openCard(o); S.mode = "play"; Voz.di(m.voz, () => cierra(o.k)); };
+  if (!o.juego && !m.foto) return sigue(); S.mode = "voz"; S.keys = {}; S.ptr = null; Voz.di(null, () => o.juego ? playReto(o, sigue) : sigue());
+}
+/** Al terminar de contar un recuerdo: el chat, si toca, y la salida cuando ya están todos. */
+async function cierra(k) {
+  const ct = CFG.capitulos[S.chap].chat; if (ct && ct.tras === k) { S.mode = "chat"; S.keys = {}; hide("hud"); await fade(true); await playChat(ct); show("hud"); await fade(false); S.mode = "play"; S.keys = {}; }
+  if (S.mode === "play" && !Voz.q.length && S.found === S.orbs.length && !S.gate.open) { S.gate.open = true; hint(S.chap === LAST ? "Ya solo queda el sofá" : "Seguid adelante cuando queráis", 4000); }
 }
 /** Recuerdos con minijuego: se juega antes de abrir la tarjeta, y luego se repite tocando el local. */
 function playTacos(o, done) {
@@ -164,7 +187,7 @@ function openCard(o) {
   $("card").classList.toggle("foto", !!m.foto); if (m.foto) { $("cardImg").src = m.foto; show("cardImg"); } else hide("cardImg"); show("card"); $("cardOk").focus({ preventScroll: true }); Snd.chime(o.k);
 }
 $("card").onclick = e => { if (e.target === $("card")) $("cardOk").click(); };
-$("cardOk").onclick = async () => { hide("card"); Snd.blip(); const ct = CFG.capitulos[S.chap].chat; if (ct && ct.tras === S.carta) { S.mode = "chat"; S.keys = {}; hide("hud"); await fade(true); await playChat(ct); show("hud"); await fade(false); } S.mode = "play"; S.keys = {}; if (S.found === S.orbs.length && !S.gate.open) { S.gate.open = true; hint(S.chap === LAST ? "Ya solo queda el sofá" : "Se ha abierto una puerta más adelante", 5000); } };
+$("cardOk").onclick = () => { hide("card"); Snd.blip(); S.mode = "play"; S.keys = {}; cierra(S.carta); };
 function clock() {
   const a = new Date(CFG.inicio), n = new Date(); let m = (n.getFullYear() - a.getFullYear()) * 12 + n.getMonth() - a.getMonth(); const at = k => { const d = new Date(a); d.setDate(1); d.setMonth(a.getMonth() + k); d.setDate(Math.min(a.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d; };
   if (at(m) > n) m--; m = Math.max(0, m); const s = Math.max(0, Math.floor((n - at(m)) / 1000)), v = [[m / 12 | 0, "años"], [m % 12, "meses"], [s / 86400 | 0, "días"], [(s / 3600 | 0) % 24, "horas"], [(s / 60 | 0) % 60, "min"], [s % 60, "seg"]];
@@ -245,13 +268,15 @@ function update(dt) {
     S.cats.forEach(c => { c.happy = Math.max(0, c.happy - dt); const near = Math.abs(c.x - p.x) < 105, last = c.at >= c.spots.length - 1; if (near && !last && !c.hide && S.mode === "play") { c.hide = .9; Snd.purr(); c.happy = .9; for (let i = 0; i < 4; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 24, y: catY(c) - 70, vx: (Math.random() - .5) * 24, vy: -40 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); } if (c.hide) { c.hide -= dt; if (c.hide <= .35) c.up = lerp(c.up, 0, Math.min(1, dt * 14)); if (c.hide <= 0) { c.hide = 0; c.at++; if (c.at < 2) c.x = c.spots[c.at]; else c.salto = .55; c.up = 0; } } else c.up = lerp(c.up, 1, Math.min(1, dt * 7)); if (c.at === 2) suelto(c, dt); }); }
   S.lead = lerp(S.lead || .4, p.dir > 0 ? .38 : .62, Math.min(1, dt * 1.6)); let mira = p.x + S.v * .35 - S.W * S.lead;
   S.cam = clamp(lerp(S.cam, mira, Math.min(1, dt * 5)), 0, Math.max(0, WORLD - S.W));
-  for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36) && Math.abs(o.y - (p.y - 88)) < 44) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); if (o.juego) playReto(o, () => openCard(o)); else openCard(o); } }
+  for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36)) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); recuerdo(o); break; } }
+  if (S.mode === "play") for (const o of S.orbs) { const d = o.x - p.x; if (!o.got && !o.avisado && o.m.antes && S.orbs.every(q => q.k >= o.k || q.got) && Math.abs(d) < (S.moto ? 900 : 430)) { o.avisado = 1; Voz.di(o.m.antes); } if (o.got && !o.dicho && !o.juego && Math.abs(d) < 40) { o.dicho = 1; Voz.di([...o.m.antes || [], ...o.m.voz || []]); } }
+  if (S.mode === "play" || S.mode === "voz") Voz.update(dt);
   for (const h of S.hearts) { if (h.got) { h.pop = Math.min(1, h.pop + dt * 3); continue; } if ((S.mode === "play" || S.mode === "intro") && Math.abs(h.x - p.x) < (S.moto ? 62 : 44) && h.y > p.y - 176 && h.y < p.y - 4) { h.got = true; S.hset.add(h.id); S.streak = S.t - (S.last || 0) < 1.1 ? (S.streak || 0) + 1 : 0; S.last = S.t; Snd.pick(S.streak); burst(h.x, h.y, 5, "#ffc9bd"); hud(); } }
   for (const s of S.sprites) { const d = s.x - p.x; s.ph += dt; if (Math.abs(d) < 95 && s.y >= GROUND && S.mode === "play") { s.vy = -210 - Math.random() * 90; s.vx = (Math.sign(d) || 1) * (110 + Math.random() * 90); s.dir = Math.sign(s.vx); } if (s.y < GROUND || s.vy < 0) { s.vy += 190 * dt; s.y = Math.min(GROUND, s.y + s.vy * dt); s.x = clamp(s.x + s.vx * dt, 40, WORLD - 40); if (s.y >= GROUND) s.vy = s.vx = 0; } }
   Lugares.update(dt, p.x, S.mode === "play"); if (S.mode === "play" || S.mode === "intro") zona(p.x); S.bail = Math.max(0, (S.bail || 0) - dt);
   S.gate.a = lerp(S.gate.a, S.gate.open ? 1 : 0, Math.min(1, dt * 2));
   const gx = S.gate.x - (S.chap === LAST ? 24 : 14);
-  if (S.mode === "play" && p.x > gx) { if (!S.gate.open) { p.x = gx; S.v = 0; if (dir > 0) hint("Aún queda algún recuerdo por el camino", 2500); } else if (S.chap === LAST) { if (!S.fin) showFinal(); else p.x = gx; } else { S.mode = "exit"; S.auto = WORLD + 60; startChapter(S.chap + 1); } }
+  if (S.mode === "play" && p.x > gx) { if (!S.gate.open) { p.x = gx; S.v = 0; if (dir > 0 && S.found < S.orbs.length) hint("Aún queda algún recuerdo por el camino", 2500); } else if (S.chap === LAST) { if (!S.fin) showFinal(); else p.x = gx; } else { S.mode = "exit"; S.auto = WORLD + 60; startChapter(S.chap + 1); } }
   if (S.mode === "play" && S.fin && S.chap && p.x < 74 && dir < 0) { S.mode = "exit"; S.auto = -80; startChapter(S.chap - 1, "right"); }
   S.parts = S.parts.filter(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.heart ? 0 : 130) * dt; q.vx *= 1 - dt * 1.6; return (q.life -= dt) > 0; });
 }
