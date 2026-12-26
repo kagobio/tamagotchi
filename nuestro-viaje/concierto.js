@@ -1,6 +1,6 @@
 "use strict";
 /* Epílogo opcional, después de la carta: a oscuras se anuncia la siguiente pantalla, la canción rompe y se encienden las luces.
-   CFG.sorpresa.concierto = { antes, titulo, rotulo, texto, desde, golpe, bpm }
+   CFG.sorpresa.concierto = { antes, titulo, fecha, rotulo, texto, desde, golpe, bpm }
    desde/golpe: segundos de la canción en que se entra y en que rompe; bpm: para que luces y público vayan a compás. */
 window.Concierto = (() => {
   const $ = id => document.getElementById(id), TAU = Math.PI * 2, IW = 1600, IH = 740, img = {}, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), suave = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t));
@@ -11,7 +11,7 @@ window.Concierto = (() => {
   /** Empieza a oscuras. La cuenta la lleva el juego, así que si se bloquea el móvil se queda en pausa. */
   async function abre(cfg, api) {
     g = cfg; io = api; await Promise.race([carga(), new Promise(r => setTimeout(r, 4000))]); e = { t: -lapso(), luz: 0, conf: [], beso: 0, fin: 0 };
-    $("ctA").textContent = g.antes || "Siguiente pantalla"; $("ctB").textContent = g.titulo || "Un concierto"; $("ctT").textContent = g.texto || ""; const c = $("concierto"); c.className = "screen"; setTimeout(() => c.classList.add("uno"), 500);
+    $("ctA").textContent = g.antes || "Siguiente pantalla"; $("ctB").textContent = g.titulo || "Un concierto"; $("ctF").textContent = g.fecha || ""; $("ctT").textContent = g.texto || ""; const c = $("concierto"); c.className = "screen"; setTimeout(() => c.classList.add("uno"), 500);
   }
   function update(dt) {
     if (!e) return; const a = e.t; e.t += dt; if (a < 0) { const s = io.hora(); if (s !== null && s < g.golpe + 1 && s > g.desde - .1) e.t = s - g.golpe; } const c = $("concierto");
