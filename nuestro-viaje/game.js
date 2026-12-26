@@ -8,7 +8,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + 
 const LAST = CFG.capitulos.length - 1, SPEED = 185;
 /** Dónde está cada recuerdo y qué juego lo guarda. Las calles miden 6400; la casa, 2500. */
 const SITIO = { madrid: [1330, 3240, 5330], tribunal: [1500, 3030, 4870, 5830], moto: [1640, 3503, 4662, 5600], prosperidad: [1450, 3560, 5350], granada: [1330, 3720, 5250], legazpi: [1120, 2850, 4710, 5480], dolomitas: [1000, 2720, 4440], boda: [1060, 2960, 5250], casa: [860, 1310, 1720] };
-const RETO = { madrid: ["", "", "metro"], tribunal: ["", "brindis", "cena", ""], moto: ["", "", "", "moto"], prosperidad: ["", "churros", ""], granada: ["", "", "guitarra"], legazpi: ["", "", "torre", ""], dolomitas: ["", "", "curvas"], boda: ["", "baile", ""], casa: ["", "", "gatos"] };
+const RETO = { madrid: ["", "", "metro"], tribunal: ["", "brindis", "cena", "beso"], moto: ["", "", "", "moto"], prosperidad: ["", "churros", ""], granada: ["", "", "guitarra"], legazpi: ["", "", "torre", ""], dolomitas: ["", "", "curvas"], boda: ["", "baile", ""], casa: ["", "", "gatos"] };
 
 // ───────────── Sonido: caja de música generada ─────────────
 const Snd = {
@@ -249,6 +249,8 @@ const ELENCO = {
   sombra: (x, y, r) => { ctx = atras; ctx.save(); ctx.translate(x, y); ctx.scale(1, .22); const g = ctx.createRadialGradient(0, 0, r * .1, 0, 0, r); g.addColorStop(0, "rgba(6,3,14,.75)"); g.addColorStop(1, "rgba(6,3,14,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.restore(); },
   pareja: (c, p) => { if (F3()) { S.gl = true; const s = S.scale * p.s; Figuras.couple({ dom: 1, s, ox: 0, oy: 0 }, { x: p.x / p.s, y: p.y / p.s, dir: p.dir, walk: 0, run: 0, air: false, vy: 0, squash: 0, baila: p.baila, t: S.t }); } else { c.save(); c.translate(p.x, p.y); c.scale(p.s * 1.6, p.s * 1.6); for (const [w, x] of [["el", -22], ["ella", 22]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: tema() }); c.restore(); } },
   come: (c, p) => { if (F3()) { S.gl = true; const z = p.z || 1, m = marco(0, 0), q = { ...p, x: p.x / z, y: p.y / z }; Figuras.comer({ ...m, s: m.s * z }, q); for (const k of ["mano", "boca"]) { p[k] = {}; for (const w in q[k]) p[k][w] = q[k][w].map(v => v * z); } return; } c.save(); c.translate(p.x, p.y + 190); c.scale(2.6, 2.6); for (const [w, x] of [["el", -40], ["ella", 40]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: tema() }); c.restore(); },
+  detras: () => atras,
+  beso: (c, p) => { if (F3()) { S.gl = true; Figuras.luz(...p.luz); Figuras.beso(marco(0, 0), p); return; } c.save(); c.translate(p.x, p.y); c.scale(p.z * 1.7, p.z * 1.7); for (const [w, x] of [["el", -1], ["ella", 1]]) People.person(c, w, { x: x * lerp(40, 12, p.k), y: 0, dir: -x, ph: 0, walk: 0, t: p.t, outfit: tema() }); c.restore(); },
   moto: p => { if (F3()) { S.gl = true; const s = S.scale * p.s; Figuras.moto({ dom: 1, s, ox: 0, oy: 0 }, { x: p.x / p.s, y: p.y / p.s, dir: 1, yaw: p.yaw, lean: p.lean, dist: p.dist, walk: 1, t: S.t, lift: p.air ? 1 : 0 }); } else { const c = delante; c.fillStyle = "#b01c18"; c.beginPath(); c.roundRect(p.x - 30 * p.s, p.y - 190 * p.s, 60 * p.s, 190 * p.s, 20 * p.s); c.fill(); } }
 };
 function pigeon(s) {
