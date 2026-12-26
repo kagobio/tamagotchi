@@ -38,7 +38,7 @@ El modelo y sus texturas están en `personajes/`, que no se sube al repositorio.
 
 ## Minijuegos
 
-`retos.js`: metro (girar vías), brindis (servir hasta la marca y chocar las copas), cuadros (recomponerlos), moto (Madrid de noche), churros (sacarlos en su punto), guitarra (ritmo), torre (apilar cajas), curvas (puerto de montaña en furgoneta; la carretera se dobla en el sombreador de vértices), baile (repetir los pasos) y gatos (reflejos). Comparten portada, cuenta atrás, marcador, estrellas y récord. Un recuerdo lo pide con `juego: "churros"`.
+`retos.js`: metro (girar vías), brindis (servir hasta la marca y chocar las copas), cuadros (recomponerlos), moto (Madrid de noche), churros (sacarlos en su punto), flamenco (palmas y tacón en el compás de doce), torre (apilar cajas), curvas (puerto de montaña en furgoneta; la carretera se dobla en el sombreador de vértices), baile (repetir los pasos) y gatos (reflejos). Comparten portada, cuenta atrás, marcador, estrellas y récord. Un recuerdo lo pide con `juego: "churros"`.
 
 ## Escenarios
 
