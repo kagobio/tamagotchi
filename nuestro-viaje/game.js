@@ -99,7 +99,7 @@ function buildChapter(i) {
   S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
   S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map((c, k) => ({ ...c, k, at: S.gate.open ? 2 : 0, up: 0, happy: 0, wait: 0, x: S.gate.open ? -110 - k * 74 : c.spots[0], y: GROUND, dir: 1, v: 0, ph: k * .4, sube: 0 })) : [];
   if (["madrid", "prosperidad", "legazpi"].includes(ch.tema)) for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
-  Escena.monta(ch.tema, ch); if (F3()) { Figuras.luz(...SC[ch.tema].tint); Figuras.viste(ch.tema === "dolomitas" ? "monte" : ""); } Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
+  Escena.monta(ch.tema, ch); if (F3()) { Figuras.luz(...SC[ch.tema].tint); Figuras.viste(ch.tema === "dolomitas" ? "monte" : ch.tema === "boda" ? "boda" : ""); } Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
   Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cam = 0;
   $("hudChap").textContent = ch.titulo; hud(); store();
 }

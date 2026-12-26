@@ -3,6 +3,7 @@
    Compilar:  npx esbuild fuente/figuras3d.js --bundle --minify --format=iife --outfile=figuras3d.js */
 import "./calle3d.js";
 import { monte } from "./monte.js";
+import { boda } from "./boda.js";
 import { buildBike, RADIO } from "./moto.js";
 import { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Group, Bone, Skeleton, SkinnedMesh, Mesh, BufferGeometry, BufferAttribute, MeshStandardMaterial, MeshPhysicalMaterial, Texture, SRGBColorSpace, Vector3, Quaternion, Matrix4, Color, DoubleSide, TorusGeometry, CylinderGeometry, SphereGeometry, BoxGeometry, TubeGeometry, CatmullRomCurve3, LatheGeometry, Vector2, ExtrudeGeometry, Shape } from "three";
 
@@ -31,12 +32,13 @@ function person(who, def, buf, T) {
   mats.gafa = new MeshStandardMaterial({ color: 0x7d5e28, metalness: .5, roughness: .28 }); mats.cristal = new MeshStandardMaterial({ color: 0xeaf4ff, transparent: true, opacity: .05, roughness: .08, side: DoubleSide, depthWrite: false });
   mats.bota = new MeshStandardMaterial({ vertexColors: true, roughness: .36, side: DoubleSide }); mats.bota.color.setScalar(12); mats.bolso = new MeshStandardMaterial({ vertexColors: true, roughness: .9, side: DoubleSide }); mats.bolso.color.setScalar(12); mats.melena = new MeshStandardMaterial({ vertexColors: true, roughness: .62, side: DoubleSide });
   const malla = {}; def.mesh.forEach(m => { const s = new SkinnedMesh(geometry(m, buf), mats[m.m]), f = new Float32Array(buf, m.inv, bones.length * 16); s.frustumCulled = false; o.add(s); s.bind(new Skeleton(bones, bones.map((_, i) => new Matrix4().fromArray(f, i * 16))), new Matrix4()); malla[m.m] = s; });
-  const map = {}; bones.forEach(b => map[b.name.replace("Bip01_", "")] = b); const hd = map.Head, inv = hd.matrixWorld.clone().invert(), hair = [];
-  def.stick.forEach(m => { const s = new Mesh(geometry(m, buf), mats[m.m]); s.frustumCulled = false; hd.add(s); if (m.m === "rizos") hair.push(s); });
+  const map = {}; bones.forEach(b => map[b.name.replace("Bip01_", "")] = b); const hd = map.Head, inv = hd.matrixWorld.clone().invert(), hair = [], gafas = [];
+  def.stick.forEach(m => { const s = new Mesh(geometry(m, buf), mats[m.m]); s.frustumCulled = false; hd.add(s); if (m.m === "rizos") hair.push(s); if (who === "her") gafas.push(s); });
   const clips = {}; for (const k of ["idle", "mira", "walk", "run", "sit", "baile"]) { const c = window.MODELO3D.h.clips[who + "_" + k]; clips[k] = { d: c.d, n: c.n, stride: c.stride, root: new Float32Array(buf, c.root, c.n * 3), tr: c.tr.map(t => [map[t[0].replace("Bip01_", "")], t[1], new Int16Array(buf, t[2], t[1] * 4)]) }; }
   // centro de los labios, en coordenadas de la cabeza (sale del dibujo de la cara)
   const lab = v(0, 0, 0), hg = malla.head.geometry.attributes; { let n = 0; for (let i = 0; i < hg.position.count; i++) if (Math.abs(hg.uv.getX(i) - .4995) < .012 && Math.abs(1 - hg.uv.getY(i) - .4) < .014) { lab.add(v(hg.position.getX(i), hg.position.getY(i), hg.position.getZ(i))); n++; } if (n) lab.multiplyScalar(1 / n); lab.applyMatrix4(inv); }
-  scene.add(o); return { lab, o, malla, b: map, bones, clips, hair, hd, inv, rest: bones.map(b => b.quaternion.clone()), w: { idle: 1, mira: 0, walk: 0, run: 0, sit: 0, baile: 0 }, ph: who === "him" ? 0 : .06, t: who === "him" ? 0 : 4, yaw: .7, ox: 0, oz: 0 };
+  const ojos = () => { const a = map.LEye, m = malla.head.skeleton.boneInverses[bones.indexOf(a)].clone().invert(); return v().setFromMatrixPosition(m).add(v(0, 0, 1.6)); };
+  scene.add(o); return { lab, gafas, ojos: ojos(), oreja: v(who === "him" ? 8 : 7.6, who === "him" ? 159 : 153.5, who === "him" ? -2 : -4.5), o, malla, b: map, bones, clips, hair, hd, inv, rest: bones.map(b => b.quaternion.clone()), w: { idle: 1, mira: 0, walk: 0, run: 0, sit: 0, baile: 0 }, ph: who === "him" ? 0 : .06, t: who === "him" ? 0 : 4, yaw: .7, ox: 0, oz: 0 };
 }
 
 // ───────────── Animación ─────────────
@@ -175,9 +177,9 @@ async function init() {
   R = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" }); R.setPixelRatio(1); R.setClearColor(0, 0); R.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); ready = false; }); R.domElement.addEventListener("webglcontextrestored", () => { ready = true; });
   scene = new Scene(); cam = new PerspectiveCamera(FOV, 1, 1, 3000); cielo = new HemisphereLight(0xfff6ec, 0x9a8a86, 2.5); scene.add(cielo); const key = sol = new DirectionalLight(0xffeacb, 2.1); key.position.set(150, 240, 260); scene.add(key); const rim = new DirectionalLight(0xffd2a0, 1.5); rim.position.set(-220, 180, -200); scene.add(rim);
   const T = {}; F.forEach((f, i) => T[f] = tex(ims[i])); T["el-tela"] = tex(ims[6], false); T["ella-tela"] = tex(ims[7], false); const buf = bytes(), H = window.MODELO3D.h.ch; him = person("him", H.him, buf, T); her = person("her", H.her, buf, T); window.MODELO3D.b = ""; bike = buildBike(scene);
-  helmet(him, 0x101013, 0x34343a, [13, 15.6, 15.4, 0, 168, 2.8]); helmet(her, 0x101013, 0x34343a, [12.2, 13.9, 14.6, 0, 160.5, -3.2]); for (const [P, me] of [[him, true], [her, false]]) { const N = me ? "el" : "ella"; try { P.monte = monte(P, me, { cuerpo: P.malla.body, cara: P.malla.head, botas: P.malla.bota, bolso: P.malla.bolso, map: T[N + "-ropa"], normal: T[N + "-tela"], rizos: me ? P.hair[0] : null }); } catch (e) { console.warn("Sin ropa de montaña:", e.message); } } bike.g.visible = false; R.compile(scene, cam); ready = true; return true;
+  helmet(him, 0x101013, 0x34343a, [13, 15.6, 15.4, 0, 168, 2.8]); helmet(her, 0x101013, 0x34343a, [12.2, 13.9, 14.6, 0, 160.5, -3.2]); for (const [P, me] of [[him, true], [her, false]]) { const N = me ? "el" : "ella"; try { P.monte = monte(P, me, { cuerpo: P.malla.body, cara: P.malla.head, botas: P.malla.bota, bolso: P.malla.bolso, map: T[N + "-ropa"], normal: T[N + "-tela"], rizos: me ? P.hair[0] : null }); } catch (e) { console.warn("Sin ropa de montaña:", e.message); } P.paraBoda = { cuerpo: P.malla.body, cara: P.malla.head, botas: P.malla.bota, melena: P.malla.melena, map: T[N + "-ropa"], normal: T[N + "-tela"], quita: [P.malla.bolso, ...P.gafas] }; } bike.g.visible = false; R.compile(scene, cam); ready = true; return true;
 }
 const safe = f => (c, p) => { try { f(c, p); } catch (e) { ready = false; console.warn("Figuras 3D desactivadas:", e.message); } };
-/** Conjunto de la pareja: "monte" o el de siempre. */
-const viste = c => { for (const P of [him, her]) if (P && P.monte) P.monte(c === "monte"); };
+/** Conjunto de la pareja: "monte", "boda" (se cose la primera vez) o el de siempre. */
+const viste = c => { for (const P of [him, her]) if (P) { if (P.monte) P.monte(false); if (P.boda) P.boda(false); if (c === "boda" && !P.boda) try { P.boda = boda(P, P === him, P.paraBoda); } catch (e) { console.warn("Sin ropa de boda:", e.message); } const f = P[c]; if (f && (c === "monte" || c === "boda")) f(true); } };
 window.Figuras = { luz, viste, get lienzo() { return R && R.domElement; }, ready: init().catch(e => (console.warn("Sin figuras 3D:", e.message), false)), couple: safe(couple), moto: safe(moto), comer: safe(comer), beso: safe(beso), get ok() { return ready; }, get nitidez() { return fino; } };
