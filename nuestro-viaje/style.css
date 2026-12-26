@@ -147,13 +147,13 @@ body:has(#voz.on) #hud{opacity:0}
 /* Portada con fotos reveladas */
 #title.pilas{background:var(--papel);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);justify-items:stretch;overflow:hidden}#title.pilas .titlebox{width:auto;padding:0 max(24px,var(--sr)) 0 0}
 #pila{position:relative;height:100%;container-type:size}#title:not(.pilas) #pila{display:none}
-#pila figure{--u:min(1cqw,1.62cqh);position:absolute;margin:0;left:50%;top:50%;background:#fff;padding:calc(var(--u)*1.2) calc(var(--u)*1.2) calc(var(--u)*4);box-shadow:0 1px 2px rgba(27,35,51,.18),0 14px 34px rgba(27,35,51,.2);width:calc(var(--u)*var(--w));transform:translate(calc(-50% + var(--u)*var(--x)),calc(-50% + var(--u)*var(--y))) rotate(var(--r));animation:cae .8s var(--out) backwards;animation-delay:calc(var(--n)*.16s + .15s)}
+#pila figure{--u:min(1cqw,1.24cqh);position:absolute;margin:0;left:50%;top:calc(50% - var(--u)*1.7);will-change:transform;background:#fff;padding:calc(var(--u)*1.2) calc(var(--u)*1.2) calc(var(--u)*4);box-shadow:0 1px 2px rgba(27,35,51,.18),0 14px 34px rgba(27,35,51,.2);width:calc(var(--u)*var(--w));transform:translate(calc(-50% + var(--u)*var(--x)),calc(-50% + var(--u)*var(--y))) rotate(var(--r));animation:cae .8s var(--out) backwards;animation-delay:calc(var(--n)*.16s + .15s)}
 #pila img{display:block;width:100%;height:auto}
 #pila .p0{--w:58;--x:3;--y:3;--r:-2.5deg;--n:4;z-index:5}#pila .p1{--w:27;--x:-31;--y:-11;--r:-9deg;--n:0}#pila .p2{--w:27;--x:31;--y:-14;--r:7deg;--n:1}#pila .p3{--w:32;--x:-26;--y:22;--r:5deg;--n:2;z-index:6}#pila .p4{--w:21;--x:35;--y:17;--r:-6deg;--n:3;z-index:6}
 @keyframes cae{from{opacity:0;transform:translate(calc(-50% + var(--u)*var(--x)),calc(-50% + var(--u)*(var(--y) - 14))) rotate(calc(var(--r) + 9deg)) scale(1.12)}}
 @media (prefers-reduced-motion:reduce){#pila figure{animation:none}}
 @media (max-aspect-ratio:1/1){#title.pilas{grid-template:minmax(0,1.3fr) minmax(0,1fr)/1fr}#title.pilas .titlebox{padding:0 24px}}
 /* En la ficha, la foto siempre entera */
-#card.foto #cardImg{width:auto;height:auto;max-width:calc(100% - max(28px,var(--sr)));max-height:calc(100% - 30px);object-fit:contain;place-self:center;background:#fff;padding:clamp(7px,1.1vw,16px) clamp(7px,1.1vw,16px) clamp(20px,3.4vw,52px);box-shadow:0 1px 2px rgba(27,35,51,.18),0 14px 34px rgba(27,35,51,.2);transform:rotate(1.4deg);box-sizing:border-box}
+#card.foto #cardImg{width:auto;height:auto;max-width:calc(100% - max(28px,var(--sr)));max-height:calc(100% - 30px);object-fit:contain;place-self:center;background:#fff;padding:clamp(7px,1.1vw,16px) clamp(7px,1.1vw,16px) clamp(20px,3.4vw,52px);box-shadow:0 1px 2px rgba(27,35,51,.18),0 14px 34px rgba(27,35,51,.2);transform:rotate(1.4deg);will-change:transform;box-sizing:border-box}
 #card.foto>.card>p:not(#cardDate){font-size:clamp(20px,5.600vh,34px);line-height:1.36;font-weight:700}#card.foto .btn{margin-top:.45em}
 #final:not(.sola) #letter{font:400 clamp(27px,8.6vh,50px)/1.16 var(--mano);text-wrap:balance}
