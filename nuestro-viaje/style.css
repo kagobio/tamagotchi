@@ -141,3 +141,17 @@ body:has(.dim:not(.hidden)) :is(#hud,#mapBtn,#mute,#hint,#placa,#voz),body:has(#
 #ctT,#ctOk{position:absolute;opacity:0;transition:opacity .5s,transform .6s var(--out)}body:has(#concierto:not(.hidden)) #mapBtn{visibility:hidden}#ctT{right:calc(max(22px,var(--sr)) + 58px);top:max(18px,var(--st));margin:0;padding:.1em .55em .16em;background:var(--papel);color:var(--tinta);font:400 clamp(24px,8vh,38px)/1.15 var(--mano);transform:translateY(-10px) rotate(-1.2deg);max-width:60vw}#ctT:empty{display:none}#concierto.tres #ctT{opacity:1;transform:rotate(-1.2deg)}
 #ctOk{right:max(22px,var(--sr));bottom:max(18px,var(--sb));transform:translateY(12px)}#concierto #ctOk{color:#fff}#concierto #ctT{color:#1b2333;text-shadow:none}#concierto.fin #ctOk{opacity:1;transform:none;pointer-events:auto}
 #ctF{font:700 clamp(19px,6vh,28px)/1.3 Nunito,sans-serif;margin-top:.5em}#concierto.dos:not(.negro) #ctF{transition-delay:.7s}
+
+/* Portada con fotos reveladas */
+#title.pilas{background:var(--papel);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);justify-items:stretch;overflow:hidden}#title.pilas .titlebox{width:auto;padding:0 max(24px,var(--sr)) 0 0}
+#pila{position:relative;height:100%;container-type:size}#title:not(.pilas) #pila{display:none}
+#pila figure{--u:min(1cqw,1.62cqh);position:absolute;margin:0;left:50%;top:50%;background:#fff;padding:calc(var(--u)*1.2) calc(var(--u)*1.2) calc(var(--u)*4);box-shadow:0 1px 2px rgba(27,35,51,.18),0 14px 34px rgba(27,35,51,.2);width:calc(var(--u)*var(--w));transform:translate(calc(-50% + var(--u)*var(--x)),calc(-50% + var(--u)*var(--y))) rotate(var(--r));animation:cae .8s var(--out) backwards;animation-delay:calc(var(--n)*.16s + .15s)}
+#pila img{display:block;width:100%;height:auto}
+#pila .p0{--w:58;--x:3;--y:3;--r:-2.5deg;--n:4;z-index:5}#pila .p1{--w:27;--x:-31;--y:-11;--r:-9deg;--n:0}#pila .p2{--w:27;--x:31;--y:-14;--r:7deg;--n:1}#pila .p3{--w:32;--x:-26;--y:22;--r:5deg;--n:2;z-index:6}#pila .p4{--w:21;--x:35;--y:17;--r:-6deg;--n:3;z-index:6}
+@keyframes cae{from{opacity:0;transform:translate(calc(-50% + var(--u)*var(--x)),calc(-50% + var(--u)*(var(--y) - 14))) rotate(calc(var(--r) + 9deg)) scale(1.12)}}
+@media (prefers-reduced-motion:reduce){#pila figure{animation:none}}
+@media (max-aspect-ratio:1/1){#title.pilas{grid-template:minmax(0,1.3fr) minmax(0,1fr)/1fr}#title.pilas .titlebox{padding:0 24px}}
+/* En la ficha, la foto siempre entera */
+#card.foto #cardImg{width:auto;height:auto;max-width:calc(100% - max(28px,var(--sr)));max-height:calc(100% - 30px);object-fit:contain;place-self:center;background:#fff;padding:clamp(7px,1.1vw,16px) clamp(7px,1.1vw,16px) clamp(20px,3.4vw,52px);box-shadow:0 1px 2px rgba(27,35,51,.18),0 14px 34px rgba(27,35,51,.2);transform:rotate(1.4deg);box-sizing:border-box}
+#card.foto>.card>p:not(#cardDate){font-size:clamp(17px,4.6vh,26px);line-height:1.4}#card.foto .btn{margin-top:.45em}
+#final:not(.sola) #letter{font:400 clamp(27px,8.6vh,50px)/1.16 var(--mano);text-wrap:balance}

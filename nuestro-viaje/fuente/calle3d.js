@@ -8,8 +8,15 @@ let R, cam, tema = "", ok = false, q = 1.5, lienzo, tamano = "";
 // ───────────── Paseos: láminas renderizadas a su distancia real ─────────────
 /** Cada escenario (escenas/<tema>.js) son láminas con transparencia, colocadas a la profundidad a la que se renderizaron. */
 const V_LAM = "varying vec2 vUv; varying vec2 vP; void main(){ vUv = uv; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xz; gl_Position = projectionMatrix * viewMatrix * p; }";
-const F_LAM = "uniform sampler2D map; uniform float luz; uniform float op; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv); gl_FragColor = vec4(min(c.rgb * luz, vec3(c.a)), c.a) * op; }";
-const F_PISO = "uniform sampler2D map; uniform sampler2D det; uniform vec2 paso; uniform float hay; varying vec2 vUv; varying vec2 vP; void main(){ vec3 c = texture2D(map, vUv).rgb; if (hay > .5) c *= mix(vec3(1.0), texture2D(det, vec2(vP.x, -vP.y) / paso).rgb * 2.0, .92); gl_FragColor = vec4(c, 1.0); }";
+/** Color de cine: saturación, contraste y calor en las luces con frío en las sombras. */
+const GRADO = { value: new T.Vector3(1, 0, 0) }, GRADA = "uniform vec3 grado; vec3 grada(vec3 c){ float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, grado.x); c = mix(c, c * c * (3.0 - 2.0 * c), grado.y); return max(vec3(0.0), c + grado.z * (vec3(.075, .022, -.06) * smoothstep(.22, .85, l) + vec3(-.018, -.004, .032) * (1.0 - smoothstep(0.0, .34, l)))); }";
+const COLOR = { madrid: [1.12, .42, .9], tribunal: [1.14, .42, .45], moto: [1.12, .4, .4], prosperidad: [1.1, .34, .8], granada: [1.06, .06, .5], legazpi: [1.08, .16, .6], dolomitas: [1.08, .3, .3], boda: [1.08, .3, .6], casa: [1.04, .22, .5] }, LUSTRE = { madrid: .07, tribunal: .42, moto: .42, prosperidad: .06, granada: .1, legazpi: .07 };
+const F_LAM = GRADA + "uniform sampler2D map; uniform float luz; uniform float op; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv); c.rgb = min(c.rgb * luz, vec3(c.a)); gl_FragColor = vec4(grada(c.rgb / max(c.a, .004)) * c.a, c.a) * op; }";
+/** Reflejo en el suelo: la misma lámina boca abajo, más borrosa y tenue cuanto más alto está lo que refleja. */
+const F_REF = GRADA + "uniform sampler2D map; uniform float luz; uniform float op; varying vec2 vUv; varying vec3 vW; void main(){ float h = -vW.y, n = sin(vW.x * 31.0 + sin(vW.x * 7.0) * 4.0) * .5 + .5; vec2 u = vUv + vec2((n - .5) * .0012 * min(h, 4.0), 0.0); vec4 c = texture2D(map, u, 1.5 + min(h, 3.0) * .6); c.rgb = min(c.rgb * luz, vec3(c.a)); float k = op * exp(-h * .3) * (.72 + .28 * n); gl_FragColor = vec4(grada(c.rgb / max(c.a, .004)) * c.a, c.a) * k; }";
+const V_REF = "varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 p = modelMatrix * vec4(position, 1.0); vW = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }";
+const F_GEN = GRADA + "uniform sampler2D map; uniform vec2 cua; uniform vec3 tinte; varying vec2 vUv; void main(){ vec4 c = texture2D(map, (vUv + cua) / vec2(8.0, 2.0)); gl_FragColor = vec4(grada(c.rgb / max(c.a, .004) * tinte) * c.a, c.a); }";
+const F_PISO = GRADA + "uniform sampler2D map; uniform sampler2D det; uniform vec2 paso; uniform float hay; varying vec2 vUv; varying vec2 vP; void main(){ vec3 c = texture2D(map, vUv).rgb; if (hay > .5) c *= mix(vec3(1.0), texture2D(det, vec2(vP.x, -vP.y) / paso).rgb * 2.0, .92); gl_FragColor = vec4(grada(c), 1.0); }";
 let vista, paseo = null; const listas = new Map();
 const ENC = { metro: ["boca"], matadero: ["nave", "naves2"], portal: ["casa"], furgo: ["furgo"], alcala: ["alcala"], granvia: ["gv2"], churros: ["kiosco"], bares: ["casas1", "casas2"], baile: ["pista"], barra: ["barra"], oso: ["osos"] };
 const imagen = src => new Promise((r, x) => { const i = new Image(); i.onload = () => (i.decode ? i.decode() : Promise.resolve()).then(() => r(i), () => r(i)); i.onerror = x; i.src = src; });
@@ -24,20 +31,40 @@ function carga(id) {
 const textura = (im, rep) => { const t = new T.Texture(im); t.colorSpace = T.NoColorSpace; t.premultiplyAlpha = !rep; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = rep ? 8 : 2; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 /** x, z: extremos en metros. d: distancia al plano por el que se camina. */
 function lamina(im, x, z, d, orden) {
-  const m = new T.ShaderMaterial({ uniforms: { map: { value: textura(im) }, luz: { value: 1 }, op: { value: 1 } }, vertexShader: V_LAM, fragmentShader: F_LAM, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
+  const m = new T.ShaderMaterial({ uniforms: { grado: GRADO, map: { value: textura(im) }, luz: { value: 1 }, op: { value: 1 } }, vertexShader: V_LAM, fragmentShader: F_LAM, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
   const o = new T.Mesh(new T.PlaneGeometry(x[1] - x[0], z[1] - z[0]), m); o.position.set((x[0] + x[1]) / 2, (z[0] + z[1]) / 2, -d); o.renderOrder = orden; paseo.g.add(o); return o;
 }
 function piso(im, x, y, det, orden) {
-  const m = new T.ShaderMaterial({ uniforms: { map: { value: textura(im, 1) }, det: { value: det ? det.t : null }, paso: { value: new T.Vector2(det ? det.w : 1, det ? det.h : 1) }, hay: { value: det ? 1 : 0 } }, vertexShader: V_LAM, fragmentShader: F_PISO, depthTest: false, depthWrite: false, transparent: true }); const t = m.uniforms.map.value; t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+  const m = new T.ShaderMaterial({ uniforms: { grado: GRADO, map: { value: textura(im, 1) }, det: { value: det ? det.t : null }, paso: { value: new T.Vector2(det ? det.w : 1, det ? det.h : 1) }, hay: { value: det ? 1 : 0 } }, vertexShader: V_LAM, fragmentShader: F_PISO, depthTest: false, depthWrite: false, transparent: true }); const t = m.uniforms.map.value; t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
   const o = new T.Mesh(new T.PlaneGeometry(x[1] - x[0], y[1] - y[0]).rotateX(-PI / 2), m); o.position.set((x[0] + x[1]) / 2, 0, -(y[0] + y[1]) / 2); o.renderOrder = orden; paseo.g.add(o); return o;
 }
+/** Un reflejo comparte textura y luz con su lámina. */
+function refleja(o, k) {
+  const m = new T.ShaderMaterial({ uniforms: { grado: GRADO, map: o.material.uniforms.map, luz: o.material.uniforms.luz, op: { value: k } }, vertexShader: V_REF, fragmentShader: F_REF, side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
+  const r = new T.Mesh(o.geometry, m); r.position.copy(o.position); r.position.y *= -1; r.scale.y = -1; r.renderOrder = -7500 + o.renderOrder * .1; r.userData.de = o; paseo.g.add(r); return r;
+}
+// ───────────── Gente que pasea ─────────────
+/** Peatones: 16 posturas por persona. [archivo, metros por ciclo, segundos por ciclo, estatura] */
+const PEATON = [["f001", 1.6, 1.23, .97], ["m002", 1.5, 1.07, 1.02], ["f011", 1.46, 1.2, .96], ["m004", 1.21, 1.2, 1.01], ["f017", 1.6, 1.23, .98], ["m024", 1.21, 1.2, 1], ["f003", 1.46, 1.2, .95], ["m009", 1.5, 1.07, 1.03], ["f005", 1.6, 1.23, .97]];
+const CALLE = { madrid: { n: 9, d: [1.9, 6], tinte: [1, .97, .92] }, tribunal: { n: 7, d: [1.7, 4], tinte: [.5, .44, .62] }, moto: { n: 7, d: [5.4, 8], tinte: [.42, .39, .62] }, prosperidad: { n: 6, d: [1.8, 4], tinte: [.95, .93, .9] }, granada: { n: 5, d: [1.7, 3.2], tinte: [1, .9, .8] }, legazpi: { n: 7, d: [1.8, 5], tinte: [.98, .95, .9] } };
+const caras = new Map(), cara = n => { if (!caras.has(n)) caras.set(n, imagen(`escenas/gente/${n}.webp`).catch(() => { caras.delete(n); return null; })); return caras.get(n); };
+function gente(id, sitio) {
+  const g = CALLE[id]; if (!g) return; const S = document.createElement("canvas"); S.width = S.height = 64; const x = S.getContext("2d"), q = x.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, "rgba(8,6,16,.6)"); q.addColorStop(.5, "rgba(8,6,16,.3)"); q.addColorStop(1, "rgba(8,6,16,0)"); x.fillStyle = q; x.fillRect(0, 0, 64, 64); const som = textura(S);
+  for (let i = 0; i < g.n; i++) { const [n, paso, seg, alto] = PEATON[(i * 2 + id.length) % PEATON.length], az = k => { const v = Math.sin((i + 1) * k + id.length) * 43758.5; return v - Math.floor(v); }; cara(n).then(im => {
+    if (!im || paseo !== sitio) return; const d = lerp(g.d[0], g.d[1], (i + .5) / g.n + (az(3.1) - .5) * .1), dir = i % 2 ? -1 : 1, h = 1.86 * alto, w = 1.188 * alto; const mk = (gm, u, f) => new T.Mesh(gm, new T.ShaderMaterial({ uniforms: { grado: GRADO, ...u }, vertexShader: V_LAM, fragmentShader: f, side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }));
+    const o = mk(new T.PlaneGeometry(w, h), { map: { value: textura(im) }, cua: { value: new T.Vector2() }, tinte: { value: new T.Vector3(...g.tinte) } }, F_GEN), s = mk(new T.PlaneGeometry(1.15, .55).rotateX(-PI / 2), { map: { value: som }, luz: { value: 1 }, op: { value: 1 } }, F_LAM);
+    o.position.set(0, h / 2 - .04 * alto, -d); o.scale.x = dir; o.renderOrder = -d * 10 + 5; s.position.set(0, .005, -d); s.renderOrder = -d * 10 + 4.9; paseo.g.add(s, o); paseo.gente.push({ o, s, d, dir, paso, v: paso / seg * (.86 + az(5.3) * .22), p: (az(7.7) - .5) * 34, a: az(2.2) * 9 });
+  }); }
+}
+function pasean(c, W, dt) { for (const g of paseo.gente) { const lim = W / 2 / PM * (DIST + g.d) / DIST + 1.5, anda = g.v * dt; g.p += g.dir * anda; g.a += anda; if (g.p > c + lim + 9) g.p = c - lim - Math.random() * 5; if (g.p < c - lim - 9) g.p = c + lim + Math.random() * 5; g.o.position.x = g.s.position.x = g.p; const f = Math.floor((g.a / g.paso % 1) * 16); g.o.material.uniforms.cua.value.set(f % 8, f < 8 ? 1 : 0); } }
 /** sueltas: carteles y locales que dibuja el juego: [{ n, im, x, z, d, luz? }] */
 function monta(id, sueltas = []) {
-  limpia(); tema = ""; const e = window.ESCENAS && ESCENAS[id]; if (!ok || !e || !e.cieloIm) return false; tema = id; paseo = { g: new T.Group(), por: {}, mov: [], agujas: null }; const det = e.tile ? { t: textura(e.tile.im, 1), w: e.tile.w, h: e.tile.h } : null;
+  limpia(); tema = ""; const e = window.ESCENAS && ESCENAS[id]; if (!ok || !e || !e.cieloIm) return false; tema = id; paseo = { g: new T.Group(), por: {}, mov: [], gente: [], agujas: null }; GRADO.value.set(...(COLOR[id] || [1, 0, 0])); const det = e.tile ? { t: textura(e.tile.im, 1), w: e.tile.w, h: e.tile.h } : null;
   lamina(e.cieloIm, [25 - 1260, 25 + 1260], [-1, 520], 1500, -9000); { const f = e.laminas.filter(l => l.suelo).sort((p, r) => r.y[1] - p.y[1])[0], v = document.createElement("canvas"); v.width = v.height = 4; const x = v.getContext("2d"); x.fillStyle = `rgb(${f.fin})`; x.fillRect(0, 0, 4, 4); piso(v, [-1400, 1400], [f.y[1] - .5, 1490], null, -8900); } for (const l of e.laminas) if (l.suelo) piso(l.im, l.x, l.y, l.n === "suelo" ? det : null, l.n === "suelo" ? -7999 : -8000);
   let i = 0; for (const l of [...e.laminas.filter(l => !l.suelo), ...sueltas]) { const o = lamina(l.im, l.x, l.z, l.d, -l.d * 10 + i++ * .01); o.userData.n = l.n; (paseo.por[l.n] = paseo.por[l.n] || []).push(o); if (l.luz) o.material.uniforms.luz.value = o.userData.luz = l.luz; if (l.vel) { o.userData.v = l.vel; o.userData.x0 = o.position.x; o.userData.p = (i * 37) % 60 - 30; paseo.mov.push(o); } }
   if (e.reloj) { const [x, z, d, k] = e.reloj, m = new T.MeshBasicMaterial({ color: 0x1c1816, depthTest: false, transparent: true, toneMapped: false }), hace = (l, w) => { const o = new T.Mesh(new T.PlaneGeometry(w, l).translate(0, l / 2 - .12, 0), m); o.position.set(x, z, -d); o.scale.setScalar(k * 1.1); o.renderOrder = -d * 10 + 5; paseo.g.add(o); return o; }; paseo.agujas = [hace(.75, .17), hace(1.1, .11)]; }
-  vista.add(paseo.g); return true;
+  { const k = LUSTRE[id]; if (k) for (const o of [...paseo.g.children]) if (o.renderOrder > -300 && o.material.uniforms && o.position.z <= 0 && -o.position.z < 30) { const r = refleja(o, k); if (o.userData.v) o.userData.r = r; } }
+  vista.add(paseo.g); gente(id, paseo); return true;
 }
 function manecillas(h, m) { if (paseo && paseo.agujas) { paseo.agujas[0].rotation.z = -h * PI / 6; paseo.agujas[1].rotation.z = -m * PI / 30; } }
 /** Punto del mundo (metros) → coordenadas 2D del juego y escala en ese punto. */
@@ -47,7 +74,7 @@ function pon2(id, v) { if (paseo) for (const n of ENC[id] || [id]) for (const o 
 const medida = (w, h) => { const k = w + "x" + h + "@" + q; if (k !== tamano) { tamano = k; R.setPixelRatio(1); R.setSize(Math.round(w * q), Math.round(h * q), false); } };
 function dibuja(camX, W, w, h, t, dt, sube = 0) {
   if (!ok || !paseo) return; medida(w, h); const c = (camX + W / 2) / PM;
-  for (const o of paseo.mov) { const u = o.userData, lim = 24 + o.position.z * -1.4; u.p += u.v * dt; if (u.p > c - 25 + lim + 14) u.p = c - 25 - lim; if (u.p < c - 25 - lim - 14) u.p = c - 25 + lim; o.position.x = 25 + u.p; }
+  for (const o of paseo.mov) { const u = o.userData, lim = 24 + o.position.z * -1.4; u.p += u.v * dt; if (u.p > c - 25 + lim + 14) u.p = c - 25 - lim; if (u.p < c - 25 - lim - 14) u.p = c - 25 + lim; o.position.x = 25 + u.p; if (u.r) u.r.position.x = o.position.x; } pasean(c, W, dt);
   const n = 1, a = n / DIST / PM; cam.projectionMatrix.makePerspective(-W / 2 * a, W / 2 * a, HOR * a, -(540 - HOR) * a, n, 3000, T.WebGLCoordinateSystem); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.position.set(c, OJO + sube / PM, DIST); cam.updateMatrixWorld(); R.render(vista, cam);
 }
 function suelta(g) { const v = new Set(); g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); const m = o.material; for (const u of Object.values(m.uniforms || {})) if (u.value && u.value.isTexture) v.add(u.value); if (m.map) v.add(m.map); m.dispose(); }); v.forEach(t => t.dispose()); }
@@ -176,4 +203,4 @@ function init() {
   cam = new T.PerspectiveCamera(); vista = new T.Scene(); ok = true;
 }
 try { if (window.MODELO3D && window.TEX3D) init(); } catch (e) { console.warn("Sin calles 3D:", e.message); }
-window.Calle = { carga, monta, manecillas, ruta: { monta: () => { quiere = "ruta"; return rutaMonta(); }, dibuja: rutaDibuja, punto: rutaPunto, get lista() { return !!ruta || quiere === "ruta" && rutaMonta(); } }, puerto: { monta: () => { quiere = "puerto"; return puertoMonta(); }, dibuja: puertoDibuja, get lista() { return !!puerto || quiere === "puerto" && puertoMonta(); } }, proj, enciende: pon2, dibuja, get ok() { return ok; }, get activa() { return ok && !!paseo; }, get lienzo() { return lienzo; }, set q(v) { q = v; }, get info() { return R && R.info.render; }, get tema() { return tema; } };
+window.Calle = { alivia: () => { if (!paseo) return; for (const o of paseo.g.children) if (o.userData.de) o.visible = false; paseo.gente.forEach((g, i) => { g.o.visible = g.s.visible = i % 3 === 0; }); }, carga, monta, manecillas, ruta: { monta: () => { quiere = "ruta"; return rutaMonta(); }, dibuja: rutaDibuja, punto: rutaPunto, get lista() { return !!ruta || quiere === "ruta" && rutaMonta(); } }, puerto: { monta: () => { quiere = "puerto"; return puertoMonta(); }, dibuja: puertoDibuja, get lista() { return !!puerto || quiere === "puerto" && puertoMonta(); } }, proj, enciende: pon2, dibuja, get ok() { return ok; }, get activa() { return ok && !!paseo; }, get lienzo() { return lienzo; }, set q(v) { q = v; }, get info() { return R && R.info.render; }, get tema() { return tema; } };

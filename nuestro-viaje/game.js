@@ -99,7 +99,7 @@ function buildChapter(i) {
   S.found = S.orbs.filter(o => o.got).length; S.gate.open = S.fin || S.found === n; heartsFor(i, r); S.gate.a = 0; S.parts = []; S.sprites = []; S.moto = ch.tema === "moto"; S.home = ch.tema === "casa"; S.dist = 0; S.run = 0; S.flip = 1; S.squash = 0;
   S.cats = S.home ? [{ kind: "rubio", old: "naranja", spots: [560, 1010, WORLD - 288] }, { kind: "lola", old: "negro", spots: [700, 1160, WORLD - 214] }].map((c, k) => ({ ...c, k, at: S.gate.open ? 2 : 0, up: 0, happy: 0, wait: 0, x: S.gate.open ? -110 - k * 74 : c.spots[0], y: GROUND, dir: 1, v: 0, ph: k * .4, sube: 0 })) : [];
   if (["madrid", "prosperidad", "legazpi"].includes(ch.tema)) for (let k = 0; k < 18; k++) S.sprites.push({ x: 380 + r() * (WORLD - 760), y: GROUND, vx: 0, vy: 0, ph: r() * 6, dir: r() > .5 ? 1 : -1, tone: k % 3 });
-  Escena.monta(ch.tema, ch); if (F3()) { Figuras.luz(...SC[ch.tema].tint); Figuras.viste(ch.tema === "dolomitas" ? "monte" : ch.tema === "boda" ? "boda" : ""); } Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
+  Escena.monta(ch.tema, ch); if (S.justo && Calle.alivia) setTimeout(Calle.alivia, 900); if (F3()) { Figuras.luz(...SC[ch.tema].tint); Figuras.viste(ch.tema === "dolomitas" ? "monte" : ch.tema === "boda" ? "boda" : ""); } Lugares.build(ch.tema, ch, LG); S.zona = null; S.bail = 0;
   Object.assign(S.p, { x: -30, y: GROUND, vy: 0, dir: 1, walk: 0, ground: true }); S.g.x = -88; S.cam = 0;
   $("hudChap").textContent = ch.titulo; hud(); store();
 }
@@ -127,7 +127,7 @@ function hint(t, ms = 4000) { const h = $("hint"); h.textContent = t; h.classLis
 async function playChat(ch) {
   const log = $("chatLog"), foot = $("chatOk").parentNode, c = $("chatPic").getContext("2d"); log.innerHTML = ""; foot.classList.remove("on");
   $("chatName").textContent = ch.nombre; $("chatApp").textContent = ch.app; $("chatNote").textContent = ch.nota;
-  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 132, 132); c.setTransform(2.5, 0, 0, 2.5, 66, 330); if (img.retrato) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(img.retrato, 760, 190, 400, 400, 0, 0, 132, 132); } else People.person(c, "ella", { x: -3, y: 0, dir: 1, ph: 0, walk: 0, t: 1, outfit: "madrid" });
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 132, 132); c.setTransform(2.5, 0, 0, 2.5, 66, 330); if (ch.foto) { const f = new Image(); f.onload = () => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(f, 0, 0, 132, 132); }; f.src = ch.foto; } else if (img.retrato) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(img.retrato, 760, 190, 400, 400, 0, 0, 132, 132); } else People.person(c, "ella", { x: -3, y: 0, dir: 1, ph: 0, walk: 0, t: 1, outfit: "madrid" });
   show("chat"); await fade(false); await wait(500);
   for (const [who, text] of ch.mensajes) {
     const m = document.createElement("div"); m.className = "msg typing " + who; m.innerHTML = "<i></i><i></i><i></i>"; log.append(m); await wait(1300);
@@ -367,7 +367,9 @@ function render() {
   ctx.restore(); ctx = delante; ctx.save(); ctx.translate(-S.cam, YO); Lugares.frente(ctx, S.cam, S.W); S.orbs.forEach(orb); if (S.mode === "play") S.orbs.forEach(cartel); if (S.mode === "play") Lugares.avisos(ctx, S.cam, S.W, p.x);
   for (const q of S.parts) { ctx.globalAlpha = clamp(q.life * 1.6, 0, 1); ctx.fillStyle = q.c; ctx.beginPath(); if (q.heart) { const { x, y } = q; ctx.moveTo(x, y + 5); ctx.bezierCurveTo(x - 9, y - 1, x - 5, y - 8, x, y - 3); ctx.bezierCurveTo(x + 5, y - 8, x + 9, y - 1, x, y + 5); } else ctx.arc(q.x, q.y, 1.9, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; ctx.restore();
 }
-function title() { S.cam = 0; Pintura.cover(ctx, img.retrato || img.madrid, S.W, S.t); motes("estrellas"); }
+/** Portada: fotos de verdad, reveladas y soltadas unas sobre otras. CFG.portada = ["fotos/a.webp", …] (la primera, la grande). */
+{ const l = CFG.portada || []; if (l.length) { $("title").classList.add("pilas"); l.forEach((u, i) => { const f = document.createElement("figure"), m = new Image(); m.src = u; m.alt = ""; f.className = "p" + i; f.append(m); $("pila").append(f); }); } }
+function title() { S.cam = 0; if (CFG.portada) return; Pintura.cover(ctx, img.retrato || img.madrid, S.W, S.t); motes("estrellas"); }
 
 // ───────────── Arranque ─────────────
 $("tTitle").textContent = CFG.titulo; $("tSub").textContent = CFG.subtitulo; if (save.found.length || save.chap) show("btnContinue");
@@ -375,11 +377,11 @@ const q = new URLSearchParams(location.search);
 if (q.has("cap")) { document.fonts && document.fonts.load("800 17px Nunito").catch(() => {}); const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "carga"; trae(CFG.capitulos[n].tema).then(() => { S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }); }
 window.__nv = S; const letras = document.fonts ? Promise.race([Promise.all(["900 20px Nunito", "800 20px Nunito", '400 20px "Young Serif"', "400 20px Rotulador"].map(f => document.fonts.load(f))).catch(() => {}), wait(2500)]) : 0; Promise.all([letras, Pintura.ready, Lugares.ready, window.Figuras && Figuras.ready]).then(start); function start() { if (window.Calle && Calle.ok) { Calle.lienzo.className = "calle"; st.insertBefore(Calle.lienzo, $("mundo")); } resize(); /* las pinturas ya están: monta el escenario si se abrió antes de tiempo */ if (F3()) { Figuras.lienzo.classList.add("gl"); st.insertBefore(Figuras.lienzo, cv2); if (S.orbs.length) Figuras.luz(...SC[tema()].tint); }
 let media = 16, espera = 0, last = performance.now(), failed = "";
-(function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); espera = 0; }
+(function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); if (S.q <= 1 && window.Calle && Calle.alivia) { S.justo = true; Calle.alivia(); } espera = 0; }
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
   S.dt = dt; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
 /** Lo que no está en el repositorio (historia, fotos, personajes) también se guarda para jugar sin conexión. */
-function propios() { const l = new Set(["historia.js", ...Cancion.todas()]); performance.getEntriesByType("resource").forEach(e => { const u = e.name.split("?")[0]; if (/\/(personajes|fotos|canciones)\//.test(u)) l.add(u); }); CFG.capitulos.forEach(c => { if (c.mini) l.add(c.mini); c.recuerdos.forEach(m => m.foto && l.add(m.foto)); }); return [...l]; }
+function propios() { const l = new Set(["historia.js", ...Cancion.todas()]); performance.getEntriesByType("resource").forEach(e => { const u = e.name.split("?")[0]; if (/\/(personajes|fotos|canciones)\//.test(u)) l.add(u); }); CFG.capitulos.forEach(c => { if (c.mini) l.add(c.mini); c.recuerdos.forEach(m => m.foto && l.add(m.foto)); if (c.chat && c.chat.foto) l.add(c.chat.foto); }); (CFG.portada || []).forEach(u => l.add(u)); return [...l]; }
 /** Abierto en el navegador del móvil (por ejemplo, desde el NFC): primero, cómo dejarlo como app. */
 function instala() {
   const app = navigator.standalone || ["fullscreen", "standalone"].some(m => matchMedia(`(display-mode:${m})`).matches), movil = matchMedia("(pointer:coarse)").matches; let no = 0; try { no = sessionStorage.getItem("nv-aqui"); } catch (e) {}
