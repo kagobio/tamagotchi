@@ -2,7 +2,7 @@
   "name": "Nuestro Viaje",
   "short_name": "Nuestro Viaje",
   "description": "Un cuento interactivo sobre el tiempo que llevamos juntos",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
