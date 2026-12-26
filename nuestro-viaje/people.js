@@ -100,7 +100,7 @@ function headHim(c, o, t, blink, sway) {
     line(c, "#b8a488", 1.2, c => { c.roundRect(-2.4, -5, 8, 6.8, 2.2); c.roundRect(7.2, -5, 6.8, 6.8, 2.2); c.moveTo(-2.4, -3); c.lineTo(-9, -2); });
     line(c, "rgba(255,255,255,.55)", 1, c => { c.moveTo(-.4, -1); c.lineTo(2.2, -3.8); c.moveTo(9, -1); c.lineTo(11.2, -3.8); });
   }
-  if (o.hat === "helmet") helmet(c, "#2f3440", "#9cbde6");
+  if (o.hat === "helmet") helmet(c, "#17171b", "#3a3a40");
   else if (o.hat === "cap") {
     path(c, HAIR, c => { c.moveTo(-13, 1); c.lineTo(-14, -6); c.lineTo(-7, -6); c.lineTo(-8, 1); });
     path(c, "#66748f", c => { c.moveTo(-15, -5); c.quadraticCurveTo(-16, -22, 0, -22.5); c.quadraticCurveTo(13, -22, 14, -8.5); c.quadraticCurveTo(0, -11, -15, -5); });
@@ -143,7 +143,7 @@ function headHer(c, o, t, blink, sway) {
   path(c, HAIR, c => { c.moveTo(4.6, -18.4); c.quadraticCurveTo(13.8, -17, 14, -5); c.lineTo(13.6 - sway * .3, 22); c.quadraticCurveTo(11.4, 24, 10.8 - sway * .3, 22); c.quadraticCurveTo(13, 6, 11.4, -4); c.quadraticCurveTo(10, -12, 5.4, -15); });
   line(c, "rgba(150,130,160,.5)", 1.3, c => { c.moveTo(-11.6, -6); c.quadraticCurveTo(-9.6, -14, -2, -16); c.moveTo(-11.8, 2); c.quadraticCurveTo(-12, 12, -12.2 - sway, 21); });
   if (!o.hat) line(c, "#f0c35c", 1.2, c => c.arc(-5.6, 9.6, 3.1, 0, TAU)); // aro dorado
-  if (o.hat === "helmet") helmet(c, "#efe3cd", "#d9724e");
+  if (o.hat === "helmet") helmet(c, "#17171b", "#3a3a40");
 }
 
 // ───────── torsos ─────────

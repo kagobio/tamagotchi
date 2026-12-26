@@ -81,17 +81,17 @@ function moto(c, p) {
   // ella, detrás
   const her = far => leg(c, HER, -96 + (far ? 6 : 0), -226, -44 + (far ? 10 : 0), -112, .05, far), him = far => leg(c, HIM, -6 + (far ? 6 : 0), -232, 34 + (far ? 10 : 0), -96, .05, far);
   her(1); him(1);
-  P(c, "#c8402f", c => { c.moveTo(-190, -212); c.quadraticCurveTo(-120, -196, -60, -196); c.lineTo(-56, -160); c.lineTo(-128, -168); c.quadraticCurveTo(-180, -178, -190, -212); });
-  P(c, "#c8402f", c => { c.moveTo(-34, -196); c.quadraticCurveTo(0, -262, 74, -256); c.quadraticCurveTo(122, -250, 116, -212); c.quadraticCurveTo(76, -168, -30, -170); c.closePath(); }); P(c, "#e8806a", c => { c.moveTo(20, -238); c.quadraticCurveTo(48, -250, 88, -244); c.quadraticCurveTo(56, -236, 20, -228); }, 0);
+  P(c, "#85858b", c => { c.moveTo(-190, -212); c.quadraticCurveTo(-120, -196, -60, -196); c.lineTo(-56, -160); c.lineTo(-128, -168); c.quadraticCurveTo(-180, -178, -190, -212); });
+  P(c, "#85858b", c => { c.moveTo(-34, -196); c.quadraticCurveTo(0, -262, 74, -256); c.quadraticCurveTo(122, -250, 116, -212); c.quadraticCurveTo(76, -168, -30, -170); c.closePath(); }); P(c, "#b4b4ba", c => { c.moveTo(20, -238); c.quadraticCurveTo(48, -250, 88, -244); c.quadraticCurveTo(56, -236, 20, -228); }, 0);
   P(c, "#241f26", c => { c.moveTo(-196, -226); c.quadraticCurveTo(-120, -212, -70, -212); c.quadraticCurveTo(-34, -210, -12, -222); c.quadraticCurveTo(-14, -192, -40, -192); c.lineTo(-180, -204); c.closePath(); });
   P(c, "#ff5b4a", c => c.roundRect(-206, -214, 16, 18, 5), 2);
-  P(c, "#c8402f", c => { c.moveTo(98, -128); c.quadraticCurveTo(170, -176, 244, -106); c.quadraticCurveTo(176, -148, 104, -112); c.closePath(); });
+  P(c, "#85858b", c => { c.moveTo(98, -128); c.quadraticCurveTo(170, -176, 244, -106); c.quadraticCurveTo(176, -148, 104, -112); c.closePath(); });
   stroke(c, "#b9bdc9", 8, c => { c.moveTo(112, -252); c.lineTo(104, -284); c.lineTo(82, -290); }); P(c, "#2c2933", c => c.ellipse(132, -240, 24, 26, 0, 0, 7)); P(c, "#fff0b8", c => c.ellipse(146, -240, 11, 21, 0, 0, 7), 2);
   const br = Math.sin(p.t * 2) * .006, part = (hx, hy, B, rot, clip) => { c.save(); c.translate(hx, hy); c.rotate(rot + br); c.translate(-B.hx, -B.hy); c.beginPath(); clip.forEach(([x, y]) => c.lineTo(x, y)); c.clip(); c.drawImage(img.tronco, 0, 0); };
   her(0); part(-98, -232, HER, .06, [[60, 0], [222, 0], [214, 240], [204, 262], [196, 330], [60, 330]]); c.restore();
-  c.save(); c.translate(-98, -232); c.rotate(.06); c.translate(-HER.hx, -HER.hy); helmet(c, 166, 88, .98, "#f3e7d3", "#c8402f"); c.restore();
+  c.save(); c.translate(-98, -232); c.rotate(.06); c.translate(-HER.hx, -HER.hy); helmet(c, 166, 88, .98, "#f3e7d3", "#85858b"); c.restore();
   him(0); part(-6, -240, HIM, .17, [[262, 0], [345, 0], [345, 285], [252, 285], [246, 236], [250, 170], [236, 120], [258, 92]]); c.restore();
-  c.save(); c.translate(-6, -240); c.rotate(.17); c.translate(-HIM.hx, -HIM.hy); helmet(c, 310, 53, 1, "#c8402f", "#f3e7d3"); c.restore();
+  c.save(); c.translate(-6, -240); c.rotate(.17); c.translate(-HIM.hx, -HIM.hy); helmet(c, 310, 53, 1, "#85858b", "#f3e7d3"); c.restore();
   // brazo al manillar
   const s = [-6 - 2, -372], e = [44, -300], h = [86, -290]; stroke(c, "#e6b48c", 17, c => { c.moveTo(...e); c.lineTo(...h); }); stroke(c, "#dfb9b3", 32, c => { c.moveTo(...s); c.quadraticCurveTo(14, -326, 40, -304); }); c.strokeStyle = "rgba(176,72,76,.5)"; c.lineWidth = 1.8; [-9, -3, 3, 9].forEach(o => { c.beginPath(); c.moveTo(s[0] + o, s[1] + 4 - o * .4); c.quadraticCurveTo(14 + o, -326 - o * .5, 40 + o * .5, -304 - o); c.stroke(); }); P(c, "#e6b48c", c => c.ellipse(90, -290, 13, 11, 0, 0, 7), 2);
   c.restore();

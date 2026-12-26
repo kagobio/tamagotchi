@@ -360,11 +360,11 @@ const beso = {
   toca(e) { e.pulsa = e.toco = 1; }, suelta(e) { e.pulsa = 0; },
   tecla(e, k) { if (k !== " " && k !== "Enter" && k !== "ArrowRight") return false; e.pulsa = e.toco = 1; return true; }, sueltaTecla(e) { e.pulsa = 0; },
   update(e, dt) {
-    e.golpe = Math.max(0, e.golpe - dt * 3.4); if (e.beso) { const a = e.beso; e.beso += dt; e.k = 1; e.n = Math.max(0, e.n - dt); if (a < .7 && e.beso >= .7) [261.6, 329.6, 392, 493.9, 587.3, 784].forEach((f, i) => { io.nota(f, i * .17, .1, 3.4, "sine"); io.nota(f / 2, i * .17, .05, 3.4); }); if (a < 3 && e.beso >= 3) [523.3, 659.3, 784, 987.8].forEach((f, i) => io.nota(f, i * .24, .06, 3, "sine")); if (e.beso > 8) acaba(3, "Nuestro primer beso", "Y el techo se llenó de estrellas.", 1); return; }
+    e.golpe = Math.max(0, e.golpe - dt * 3.4); if (e.beso) { const a = e.beso; e.beso += dt; e.k = 1; e.n = Math.max(0, e.n - dt); if (!e.cancion && a < .7 && e.beso >= .7) [261.6, 329.6, 392, 493.9, 587.3, 784].forEach((f, i) => { io.nota(f, i * .17, .1, 3.4, "sine"); io.nota(f / 2, i * .17, .05, 3.4); }); if (!e.cancion && a < 3 && e.beso >= 3) [523.3, 659.3, 784, 987.8].forEach((f, i) => io.nota(f, i * .24, .06, 3, "sine")); if (e.beso > 8) acaba(3, "Nuestro primer beso", "Y el techo se llenó de estrellas.", 1); return; }
     e.susto = Math.max(0, e.susto - dt); const va = e.pulsa && !e.susto; e.k = clamp(e.k + dt * (va ? .15 - .05 * e.k : -.012)); e.n = clamp(e.n + dt * (va ? .24 + .22 * e.k : -.62)); if (e.k > .93) e.n = Math.min(e.n, .9);
     if (e.n >= 1) { e.susto = 1.3; e.pulsa = 0; e.k = Math.max(0, e.k - .1); io.nota(196, 0, .05, .3, "sine"); }
     if ((e.lat -= dt) <= 0) { e.lat = lerp(1.05, .42, Math.max(e.n, e.k * .6)); e.golpe = 1; io.nota(62, 0, .3, .16, "sine"); io.nota(54, .15, .2, .18, "sine"); }
-    if (e.k >= .995) { e.beso = .001; e.pulsa = 0; }
+    if (e.k >= .995) { e.beso = .001; e.pulsa = 0; e.cancion = io.hayCancion && io.hayCancion(); if (e.cancion) io.rompe(); }
   },
   /** El cielo que se abre: miles de estrellas y la franja de la galaxia. */
   cielo() {

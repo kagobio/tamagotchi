@@ -10,11 +10,37 @@ const LAST = CFG.capitulos.length - 1, SPEED = 185;
 const SITIO = { madrid: [1330, 3240, 5330], tribunal: [1500, 3030, 4870, 5830], moto: [1640, 3503, 4662, 5600], prosperidad: [1450, 3560, 5350], granada: [1330, 3720, 5250], legazpi: [1120, 2850, 4710, 5480], dolomitas: [1000, 2720, 4440], boda: [1060, 2960, 5250], casa: [860, 1310, 1720] };
 const RETO = { madrid: ["", "", "metro"], tribunal: ["", "brindis", "cena", "beso"], moto: ["", "", "", "moto"], prosperidad: ["", "churros", ""], granada: ["", "", "guitarra"], legazpi: ["", "", "torre", ""], dolomitas: ["", "", "curvas"], boda: ["", "baile", ""], casa: ["", "", "gatos"] };
 
+// ───────────── Canciones propias (opcionales) ─────────────
+/** CFG.musica = { capitulos: { madrid: "canciones/a.mp3" }, final: "…", vol: { "canciones/a.mp3": .3 }, sube: { "canciones/a.mp3": 34.7 } }
+    Una canción en memoria cada vez, a 32 kHz para que ocupe la mitad. Cada una sigue por donde se quedó. */
+const Cancion = {
+  M: CFG.musica || null, crudo: {}, pos: {}, url: "", son: null, falla: {}, tapada: 0, juego: "", salto: 0,
+  todas() { return this.M ? [...new Set([...Object.values(this.M.capitulos || {}), this.M.final].filter(Boolean))] : []; },
+  toca(tema) { return this.M && (this.M.capitulos || {})[tema]; },
+  baja(u) { return this.crudo[u] || (this.crudo[u] = fetch(u).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(e => { delete this.crudo[u]; throw e; })); },
+  async abre(u) { const ac = Snd.ac, b = await this.baja(u); delete this.crudo[u]; const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; let d = ac; try { d = new O(2, 1, 32000); } catch (e) {} return new Promise((ok, mal) => { const p = d.decodeAudioData(b, ok, mal); if (p && p.catch) p.catch(mal); }); },
+  /** Dónde va la canción ahora mismo. */
+  va(s) { return (s.desde + Snd.ac.currentTime - s.t0) % s.buf.duration; },
+  suena(buf, u, desde, entra) { const ac = Snd.ac, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = buf; n.loop = true; f.type = "lowpass"; f.frequency.value = this.corte(); f.Q.value = .4; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(Snd.out); n.start(0, desde); this.son = { n, f, g, u, buf, desde, t0: ac.currentTime, entra }; },
+  calla(s, tau) { const t = Snd.ac.currentTime; this.pos[s.u] = this.va(s); s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(0, t, tau); s.n.stop(t + tau * 5); s.n.onended = () => { s.n.disconnect(); s.f.disconnect(); s.g.disconnect(); s.buf = null; }; },
+  corte() { return this.juego === "beso" ? 520 : 15500; },
+  nivel(u) { const v = ((this.M.vol || {})[u] || .3) / .6, j = this.juego, k = Snd.ac.currentTime < this.tapada ? 0 : !j || j === "moto" || j === "curvas" ? 1 : j === "guitarra" || j === "baile" ? 0 : j === "beso" ? .8 : .55; return v * k; },
+  /** Se llama cada poco: pone la canción que toca y ajusta el volumen. Devuelve true si hay canción. */
+  pulso(u) {
+    if (!u || this.falla[u]) { if (this.son) { this.calla(this.son, .3); this.son = null; } this.url = ""; return false; }
+    if (u !== this.url) { this.url = u; if (this.son) { this.calla(this.son, .35); this.son = null; } this.abre(u).then(b => { if (this.url === u) this.suena(b, u, (this.pos[u] || 0) % b.duration, .7); }).catch(() => { this.falla[u] = 1; }); }
+    const s = this.son; if (s) { const t = Snd.ac.currentTime; s.g.gain.setTargetAtTime(this.nivel(s.u), t, t - s.t0 < 2 ? s.entra : .3); s.f.frequency.setTargetAtTime(this.corte(), t, .25); } return true;
+  },
+  /** Salta a la parte en que la canción rompe. */
+  rompe() { this.juego = ""; const s = this.son, a = s && (this.M.sube || {})[s.u]; if (a === undefined || !s) return; const { buf, u } = s; this.calla(s, .1); this.suena(buf, u, a, .04); }
+};
+
 // ───────────── Sonido: caja de música generada ─────────────
 const Snd = {
   ac: null, on: true, step: 0, next: 0,
   start() {
-    if (this.ac) { if (this.ac.state === "suspended") this.ac.resume(); return; }
+    if (this.ac) { if (this.ac.state !== "running" && !document.hidden) this.ac.resume().catch(() => {}); return; }
+    try { if (Cancion.M && navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} // con canciones, que suene aunque el móvil esté en silencio
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ac = this.ac = new AC(), m = this.out = ac.createGain(); m.gain.value = this.on ? .6 : 0; m.connect(ac.destination);
     const d = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain(); d.delayTime.value = .42; fb.gain.value = .36; wet.gain.value = .3; this.fx = ac.createGain(); this.fx.connect(m); this.fx.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(m);
@@ -23,6 +49,7 @@ const Snd = {
   note(f, t, v, len, type = "triangle") { const ac = this.ac, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + len + .05); },
   tick() { // arpegio de 8 pasos por acorde: I – vi – IV – V con una melodía pentatónica
     if (!this.on || document.hidden) { this.next = this.ac.currentTime + .1; return; }
+    if (Cancion.M && Cancion.pulso(S.mode === "title" ? "" : S.mode === "final" ? Cancion.M.final || Cancion.toca(tema()) : Cancion.toca(tema()))) { this.next = this.ac.currentTime + .1; return; }
     const root = ({ madrid: 261.6, moto: 220, granada: 246.9, legazpi: 196, dolomitas: 293.7, casa: 233.1, tribunal: 220, prosperidad: 277.2, boda: 261.6 })[tema()] || 261.6, hz = n => root * 2 ** (n / 12), CH = [[0, 4, 7, 12], [-3, 0, 4, 9], [-7, -3, 0, 5], [-5, -1, 2, 7]], MEL = [12, null, 16, 14, null, 12, 9, null, 7, null, 9, 12, null, 14, null, null, 16, null, 19, 16, null, 14, 12, null, 14, null, 12, 9, null, 7, null, null];
     while (this.next < this.ac.currentTime + .4) { const i = this.step, ch = CH[(i >> 3) % 4]; this.note(hz(ch[[0, 2, 1, 3, 2, 1, 3, 2][i % 8]]), this.next, .05, 1.1); if (i % 8 === 0) this.note(hz(ch[0] - 12), this.next, .085, 2.8, "sine"); const n = MEL[i % 32]; if (n !== null && (i >> 5) % 2) this.note(hz(n), this.next, .055, 1.6, "sine"); this.step++; this.next += .31; }
   },
@@ -80,7 +107,7 @@ function hud() { $("hudCount").innerHTML = S.orbs.map(o => `<i class="${o.got ? 
 /** Lo que los escenarios pueden hacer en el juego. */
 const LG = {
   nota: (f, d, v, len, tipo) => { if (Snd.ac && Snd.on) Snd.note(f, Snd.ac.currentTime + d + .02, v, len, tipo); }, di: s => hint(s, 3800), chispa: (x, y, c) => burst(x, y, 1, c), confeti: (x, y) => S.parts.push({ x, y, vx: (Math.random() - .5) * 90, vy: Math.random() * 30, life: 2 + Math.random(), c: ["#ffd65c", "#ff7a6e", "#8fd0ff", "#9ff0b0"][Math.random() * 4 | 0] }),
-  palomas: () => S.sprites.forEach(s => { s.vy = -220 - Math.random() * 120; s.vx = (Math.random() - .5) * 300; s.dir = Math.sign(s.vx) || 1; }), mapa: () => openMap(), baila: t => { S.bail = t; }, calla: t => { if (Snd.ac) Snd.next = Snd.ac.currentTime + t; },
+  palomas: () => S.sprites.forEach(s => { s.vy = -220 - Math.random() * 120; s.vx = (Math.random() - .5) * 300; s.dir = Math.sign(s.vx) || 1; }), mapa: () => openMap(), baila: t => { S.bail = t; }, calla: t => { if (Snd.ac) Cancion.tapada = Snd.next = Snd.ac.currentTime + t; },
   mirador: it => { S.mode = "mirador"; S.keys = {}; S.v = 0; document.body.classList.add("mini"); hide("hud"); Lugares.mirador.abre(it); show("mirOut"); hint("Mueve el telescopio y busca el corazón", 5000); },
   visto: id => S.foundSet.has("s" + S.chap + ":" + id), hallazgo: (it, x, y) => { S.foundSet.add("s" + S.chap + ":" + it.id); for (let i = 0; i < 5; i++) { S.hset.add("s" + S.chap + ":" + it.id + i); S.parts.push({ x: x + (Math.random() - .5) * 60, y, vx: (Math.random() - .5) * 60, vy: -40 - Math.random() * 40, life: 1.6, heart: 1, c: "#ff7a6e" }); } hud(); store(); if (Lugares.hechos === Lugares.total) setTimeout(() => hint("¡Habéis descubierto todo lo que hay aquí!", 4500), 3900); }
 };
@@ -122,14 +149,14 @@ async function startChapter(i, from) {
 /** Recuerdos con minijuego: se juega antes de abrir la tarjeta, y luego se repite tocando el local. */
 function playTacos(o, done) {
   S.mode = "juego"; S.keys = {}; S.ptr = null; S.v = 0; document.body.classList.add("mini"); hide("hud"); $("hint").classList.remove("on");
-  if (F3()) Figuras.luz("#ffffff", 0); Takos.start({ titulo: o.m.titulo, rotulo: o.m.rotulo, record: S.tacos, guarda: n => { S.tacos = n; store(); }, chime: n => Snd.chime(n), blip: () => Snd.blip(), bocado: n => Snd.crunch(n), mal: () => Snd.burn(), fin: () => { if (F3()) Figuras.luz(...SC[tema()].tint); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; done(); } });
+  if (F3()) Figuras.luz("#ffffff", 0); Cancion.juego = "tacos"; Takos.start({ titulo: o.m.titulo, rotulo: o.m.rotulo, record: S.tacos, guarda: n => { S.tacos = n; store(); }, chime: n => Snd.chime(n), blip: () => Snd.blip(), bocado: n => Snd.crunch(n), mal: () => Snd.burn(), fin: () => { Cancion.juego = ""; if (F3()) Figuras.luz(...SC[tema()].tint); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; done(); } });
 }
 /** Los demás juegos (retos.js). La calle 3D sigue viva detrás de los que se juegan en ella. */
 function playReto(o, done) {
   if (o.juego === "tacos") return playTacos(o, done); const id = o.juego; S.mode = "reto"; S.keys = {}; S.ptr = null; S.v = 0; document.body.classList.add("mini"); hide("hud"); $("hint").classList.remove("on"); $("placa").classList.remove("on"); Retos.mide(S.W, H);
   const real = ["torre", "guitarra", "moto", "brindis", "baile"].includes(id); S.camR = { torre: 5000, guitarra: 3480, brindis: 3030, baile: 5240 }[id] - S.W / 2 || S.cam; if (F3() && !real) Figuras.luz("#ffd0a0", .12);
-  const fuera = () => { if (F3()) Figuras.luz(...SC[tema()].tint); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; };
-  Retos.start(id, { record: S.retos[id], gatos: CFG.gatos || { naranja: "el naranja", negro: "la negra" }, guarda: r => { S.retos[id] = r; store(); }, nota: LG.nota, chime: n => Snd.chime(n), blip: () => Snd.blip(), pick: n => Snd.pick(n), bocado: n => Snd.crunch(n), mal: () => Snd.burn(), purr: () => Snd.purr(), palma: (d, v) => Snd.palma(d, v), calla: LG.calla, luz: () => {}, calle: y => Calle.dibuja(S.camR, S.W, S.pw, S.ph, S.t, S.dt, y), fin: () => { fuera(); done(); } });
+  Cancion.juego = id; const fuera = () => { Cancion.juego = ""; if (F3()) Figuras.luz(...SC[tema()].tint); document.body.classList.remove("mini"); show("hud"); S.mode = "play"; S.keys = {}; };
+  Retos.start(id, { record: S.retos[id], gatos: CFG.gatos || { naranja: "el naranja", negro: "la negra" }, guarda: r => { S.retos[id] = r; store(); }, nota: LG.nota, chime: n => Snd.chime(n), blip: () => Snd.blip(), pick: n => Snd.pick(n), bocado: n => Snd.crunch(n), mal: () => Snd.burn(), purr: () => Snd.purr(), palma: (d, v) => Snd.palma(d, v), calla: t => { if (Snd.ac) Snd.next = Snd.ac.currentTime + t; }, rompe: () => Cancion.rompe(), hayCancion: () => !!Cancion.son, luz: () => {}, calle: y => Calle.dibuja(S.camR, S.W, S.pw, S.ph, S.t, S.dt, y), fin: () => { fuera(); done(); } });
 }
 const jugable = () => S.orbs.find(o => o.juego && o.got && Math.abs(S.p.x - o.x) < (S.moto ? 220 : 150)), repetir = o => playReto(o, () => hint(o.juego === "tacos" ? "Vuestro récord: " + S.tacos + " tacos" : "Podéis volver a jugar cuando queráis"));
 function openCard(o) {
@@ -321,7 +348,7 @@ let media = 16, espera = 0, last = performance.now(), failed = "";
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
   S.dt = dt; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
 /** Lo que no está en el repositorio (historia, fotos, personajes) también se guarda para jugar sin conexión. */
-function propios() { const l = new Set(["historia.js"]); performance.getEntriesByType("resource").forEach(e => { const u = e.name.split("?")[0]; if (/\/(personajes|fotos|canciones)\//.test(u)) l.add(u); }); CFG.capitulos.forEach(c => { if (c.mini) l.add(c.mini); c.recuerdos.forEach(m => m.foto && l.add(m.foto)); }); return [...l]; }
+function propios() { const l = new Set(["historia.js", ...Cancion.todas()]); performance.getEntriesByType("resource").forEach(e => { const u = e.name.split("?")[0]; if (/\/(personajes|fotos|canciones)\//.test(u)) l.add(u); }); CFG.capitulos.forEach(c => { if (c.mini) l.add(c.mini); c.recuerdos.forEach(m => m.foto && l.add(m.foto)); }); return [...l]; }
 /** Abierto en el navegador del móvil (por ejemplo, desde el NFC): primero, cómo dejarlo como app. */
 function instala() {
   const app = navigator.standalone || ["fullscreen", "standalone"].some(m => matchMedia(`(display-mode:${m})`).matches), movil = matchMedia("(pointer:coarse)").matches; let no = 0; try { no = sessionStorage.getItem("nv-aqui"); } catch (e) {}
@@ -331,6 +358,9 @@ function instala() {
   addEventListener("appinstalled", () => { hide("inBtn"); hide("inAnd"); show("inYa"); });
   $("inNo").onclick = () => { try { sessionStorage.setItem("nv-aqui", 1); } catch (e) {} hide("instala"); }; return true;
 }
+// Al salir del juego la música se para; al volver, sigue. La primera canción se va bajando en la portada.
+document.addEventListener("visibilitychange", () => { const ac = Snd.ac; if (ac) (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); });
+{ const u = Cancion.M && Cancion.toca(CFG.capitulos[clamp(save.chap || 0, 0, LAST)].tema); if (u) Cancion.baja(u).catch(() => {}); }
 try { // en un visor aislado, solo leer navigator.serviceWorker ya da error
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("sw.js").catch(() => {}); const guarda = () => navigator.serviceWorker.ready.then(r => r.active.postMessage({ guarda: propios() })).catch(() => {}); if (instala()) guarda(); else setTimeout(guarda, 12000); }
 } catch (e) { /* sin modo sin conexión */ }
