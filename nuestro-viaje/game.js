@@ -215,8 +215,13 @@ function openMap() {
 }
 const closeMap = () => { hide("map"); S.mode = "play"; };
 $("mapBtn").onclick = openMap; $("mapClose").onclick = closeMap;
-$("btnStart").onclick = () => { Snd.start(); S.foundSet.clear(); S.hset.clear(); S.max = 0; S.fin = false; startChapter(0); };
-$("btnContinue").onclick = () => { Snd.start(); startChapter(clamp(save.chap, 0, LAST)); };
+/** Pantalla completa al empezar, donde el navegador la da (ordenador, Android, iPad). En el iPhone solo la da el icono de la pantalla de inicio. */
+function completa() {
+  const d = document, r = d.documentElement, pide = r.requestFullscreen || r.webkitRequestFullscreen; if (!pide || d.fullscreenElement || d.webkitFullscreenElement || navigator.standalone || matchMedia("(display-mode:standalone),(display-mode:fullscreen)").matches) return;
+  try { Promise.resolve(pide.call(r, { navigationUI: "hide" })).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {}); } catch (e) {}
+}
+$("btnStart").onclick = () => { completa(); Snd.start(); S.foundSet.clear(); S.hset.clear(); S.max = 0; S.fin = false; startChapter(0); };
+$("btnContinue").onclick = () => { completa(); Snd.start(); startChapter(clamp(save.chap, 0, LAST)); };
 $("mute").onclick = () => { Snd.start(); Snd.toggle(); $("mute").classList.toggle("off", !Snd.on); $("mute").setAttribute("aria-pressed", !Snd.on); };
 
 // ───────────── Controles ─────────────
