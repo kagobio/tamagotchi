@@ -13,6 +13,7 @@ window.CONFIG = {
     return { tema, titulo, subtitulo: "", recuerdos: [1, 2, 3].map(n => ({ titulo: "Recuerdo " + n, fecha: "", texto: "Escribe aquí este recuerdo.", foto: "" })) };
   }),
   // Contado al caminar: antes: ["…"] se oye al acercarse al recuerdo y voz: ["…"] después. La tarjeta (texto) queda para los que llevan foto.
+  // Epílogo tras la sorpresa: sorpresa: { …, concierto: { antes, titulo, rotulo, texto, desde, golpe, bpm } }
   // Sorpresa opcional al acabar, dentro de un regalo: sorpresa: { titulo, texto, carta | video | audio | foto | vale: "…" }
   cartaFinal: "Escribe aquí tu carta."
 };

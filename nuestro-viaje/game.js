@@ -32,7 +32,7 @@ const Cancion = {
     const s = this.son; if (s) { const t = Snd.ac.currentTime; s.g.gain.setTargetAtTime(this.nivel(s.u), t, t - s.t0 < 2 ? s.entra : .3); s.f.frequency.setTargetAtTime(this.corte(), t, .25); } return true;
   },
   /** Salta a la parte en que la canción rompe. */
-  rompe() { this.juego = ""; const s = this.son, a = s && (this.M.sube || {})[s.u]; if (a === undefined || !s) return; const { buf, u } = s; this.calla(s, .1); this.suena(buf, u, a, .04); }
+  rompe(en) { this.juego = ""; const s = this.son, a = s && (en !== undefined ? en : (this.M.sube || {})[s.u]); if (a === undefined || !s) return; const { buf, u } = s; this.calla(s, .1); this.suena(buf, u, a, .04); this.son.salta = 1; }
 };
 
 // ───────────── Sonido: caja de música generada ─────────────
@@ -49,7 +49,7 @@ const Snd = {
   note(f, t, v, len, type = "triangle") { const ac = this.ac, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + len + .05); },
   tick() { // arpegio de 8 pasos por acorde: I – vi – IV – V con una melodía pentatónica
     if (!this.on || document.hidden) { this.next = this.ac.currentTime + .1; return; }
-    if (Cancion.M && Cancion.pulso(S.mode === "title" ? "" : S.mode === "final" ? Cancion.M.final || Cancion.toca(tema()) : Cancion.toca(tema()))) { this.next = this.ac.currentTime + .1; return; }
+    if (Cancion.M && Cancion.pulso(S.mode === "title" ? "" : S.mode === "final" || S.mode === "concierto" ? Cancion.M.final || Cancion.toca(tema()) : Cancion.toca(tema()))) { this.next = this.ac.currentTime + .1; return; }
     const root = ({ madrid: 261.6, moto: 220, granada: 246.9, legazpi: 196, dolomitas: 293.7, casa: 233.1, tribunal: 220, prosperidad: 277.2, boda: 261.6 })[tema()] || 261.6, hz = n => root * 2 ** (n / 12), CH = [[0, 4, 7, 12], [-3, 0, 4, 9], [-7, -3, 0, 5], [-5, -1, 2, 7]], MEL = [12, null, 16, 14, null, 12, 9, null, 7, null, 9, 12, null, 14, null, null, 16, null, 19, 16, null, 14, 12, null, 14, null, 12, 9, null, 7, null, null];
     while (this.next < this.ac.currentTime + .4) { const i = this.step, ch = CH[(i >> 3) % 4]; this.note(hz(ch[[0, 2, 1, 3, 2, 1, 3, 2][i % 8]]), this.next, .05, 1.1); if (i % 8 === 0) this.note(hz(ch[0] - 12), this.next, .085, 2.8, "sine"); const n = MEL[i % 32]; if (n !== null && (i >> 5) % 2) this.note(hz(n), this.next, .055, 1.6, "sine"); this.step++; this.next += .31; }
   },
@@ -200,7 +200,12 @@ $("btnRegalo").onclick = () => { hide("final"); const r = $("regalo"), g = CFG.s
 const leida = () => { const m = $("rgM"); $("regalo").classList.toggle("queda", !!CFG.sorpresa.carta && m.scrollHeight - m.clientHeight - m.scrollTop > 14 && !m.leida); if (!$("regalo").classList.contains("queda")) m.leida = true; };
 $("rgM").onscroll = leida; $("rgM").onclick = () => $("rgM").scrollBy({ top: 160, behavior: "smooth" });
 $("caja3").onclick = () => { $("regalo").classList.add("abierto"); $("rgM").leida = false; leida(); if (CFG.sorpresa.carta) { $("rgM").tabIndex = 0; $("rgM").focus({ preventScroll: true }); } [0, 2, 4, 6].forEach((n, i) => setTimeout(() => Snd.chime(n), i * 110)); const v = $("rgM").querySelector("video,audio"); if (v) v.play().catch(() => {}); };
-$("rgOk").onclick = () => { const v = $("rgM").querySelector("video,audio"); if (v) v.pause(); hide("regalo"); $("btnFree").onclick(); };
+$("rgOk").onclick = () => { const v = $("rgM").querySelector("video,audio"); if (v) v.pause(); hide("regalo"); const g = CFG.sorpresa.concierto; if (g) return alConcierto(g); $("btnFree").onclick(); };
+/** Epílogo: se va la luz, se anuncia la siguiente pantalla y la canción rompe justo cuando se enciende el escenario. */
+async function alConcierto(g) {
+  clearInterval(clockT); S.mode = "concierto"; S.keys = {}; S.ptr = null; await fade(true); await Concierto.abre(g, { hora: () => g.golpe !== undefined && Cancion.son && Cancion.son.salta ? Cancion.va(Cancion.son) : null, golpe: () => { if (!Cancion.son) Snd.chime(4); } }); if (g.desde !== undefined) Cancion.rompe(g.desde); await fade(false);
+}
+$("ctOk").onclick = async () => { Snd.blip(); await fade(true); Concierto.cierra(); if (F3()) Figuras.luz(...SC[tema()].tint); $("btnFree").onclick(); await fade(false); };
 $("btnFree").onclick = () => { clearInterval(clockT); hide("final"); show("hud"); S.p.x = WORLD - 480; S.v = 0; S.mode = "play"; S.keys = {}; openMap(); };
 /** Mapa: las zonas se abren al llegar a ellas en la historia. */
 function openMap() {
@@ -257,7 +262,7 @@ function suelto(c, dt) {
 }
 const SOFA = 60;
 function update(dt) {
-  S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "reto") return Retos.update(dt); if (S.mode === "mirador") return Lugares.mirador.update(dt, S.keys); if (S.mode === "title" || !S.orbs.length) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
+  S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "reto") return Retos.update(dt); if (S.mode === "concierto") return Concierto.update(dt); if (S.mode === "mirador") return Lugares.mirador.update(dt, S.keys); if (S.mode === "title" || !S.orbs.length) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
   if (S.mode === "play") { if (S.pad) dir = S.pad; else if (S.keys.ArrowRight || S.keys.d) dir = 1; else if (S.keys.ArrowLeft || S.keys.a) dir = -1; else if (!S.tactil && S.ptr && performance.now() - S.ptr.t > 130) { const dx = S.ptr.x / S.scale + S.cam - p.x; if (Math.abs(dx) > 26) dir = Math.sign(dx); } }
   else if (S.auto && Math.abs(p.x - S.auto) > 12) dir = Math.sign(S.auto - p.x);
   S.hold = dir && dir === S.hd ? (S.hold || 0) + dt : 0; S.hd = dir; S.run = lerp(S.run, S.hold > .4 && S.mode === "play" ? 1 : 0, Math.min(1, dt * 2.4)); const V = SPEED * (S.moto ? 2.5 : 1 + S.run * .85);
@@ -299,7 +304,7 @@ function cartel(o) {
 /** La pareja y la moto dentro de los juegos: s es la escala respecto al paseo. */
 const ELENCO = {
   sombra: (x, y, r) => { ctx = atras; ctx.save(); ctx.translate(x, y); ctx.scale(1, .22); const g = ctx.createRadialGradient(0, 0, r * .1, 0, 0, r); g.addColorStop(0, "rgba(6,3,14,.75)"); g.addColorStop(1, "rgba(6,3,14,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.restore(); },
-  pareja: (c, p) => { if (F3()) { S.gl = true; const s = S.scale * p.s; Figuras.couple({ dom: 1, s, ox: 0, oy: 0 }, { x: p.x / p.s, y: p.y / p.s, dir: p.dir, walk: 0, run: 0, air: false, vy: 0, squash: 0, baila: p.baila, t: S.t }); } else { c.save(); c.translate(p.x, p.y); c.scale(p.s * 1.6, p.s * 1.6); for (const [w, x] of [["el", -22], ["ella", 22]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: tema() }); c.restore(); } },
+  pareja: (c, p) => { if (F3()) { S.gl = true; if (p.luz) Figuras.luz(...p.luz); const s = S.scale * p.s; Figuras.couple({ dom: 1, s, ox: 0, oy: 0 }, { x: p.x / p.s, y: p.y / p.s, dir: p.dir, walk: 0, run: 0, air: false, vy: 0, squash: 0, baila: p.baila, fiesta: p.fiesta, t: S.t }); } else { c.save(); c.translate(p.x, p.y); c.scale(p.s * 1.6, p.s * 1.6); for (const [w, x] of [["el", -22], ["ella", 22]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: tema() }); c.restore(); } },
   come: (c, p) => { if (F3()) { S.gl = true; const z = p.z || 1, m = marco(0, 0), q = { ...p, x: p.x / z, y: p.y / z }; Figuras.comer({ ...m, s: m.s * z }, q); for (const k of ["mano", "boca"]) { p[k] = {}; for (const w in q[k]) p[k][w] = q[k][w].map(v => v * z); } return; } c.save(); c.translate(p.x, p.y + 190); c.scale(2.6, 2.6); for (const [w, x] of [["el", -40], ["ella", 40]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: tema() }); c.restore(); },
   detras: () => atras,
   beso: (c, p) => { if (F3()) { S.gl = true; Figuras.luz(...p.luz); Figuras.beso(marco(0, 0), p); return; } c.save(); c.translate(p.x, p.y); c.scale(p.z * 1.7, p.z * 1.7); for (const [w, x] of [["el", -1], ["ella", 1]]) People.person(c, w, { x: x * lerp(40, 12, p.k), y: 0, dir: -x, ph: 0, walk: 0, t: p.t, outfit: tema() }); c.restore(); },
@@ -341,6 +346,7 @@ const limpia = c => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.wid
 /** Tres planos: detrás (ctx=atras), las figuras 3D en su propio lienzo, y delante. Los fondos los mueve Escena. */
 function render() {
   limpia(delante); ctx = atras; if (S.mode === "title" || !S.orbs.length) { Escena.pon("lienzo"); limpia(ctx); return title(); }
+  if (S.mode === "concierto") { Escena.pon("concierto"); limpia(ctx); S.gl = false; Concierto.draw(ctx, delante, S.W, H, ELENCO); if (F3()) Figuras.lienzo.style.opacity = S.gl ? 1 : 0; return; }
   if (S.mode === "mirador") { Escena.pon("lienzo"); limpia(ctx); return Lugares.mirador.dibuja(ctx, S.W, H); }
   if (S.mode === "juego") { Escena.pon("mesa", () => Takos.pared(S.W, H, S.k)); return Takos.draw(delante, S.W, H, (c, p) => { if (F3()) { const m = marco(0, 0); Figuras.comer(m, p); return; } c.save(); c.translate(p.x, p.y + 190); c.scale(2.6, 2.6); for (const [w, x] of [["el", -40], ["ella", 40]]) People.person(c, w, { x, y: 0, dir: x < 0 ? 1 : -1, ph: 0, walk: 0, t: p.t, outfit: "moto" }); c.restore(); }); }
   if (S.mode === "reto") { const mesa = Retos.capas === "mesa"; Escena.pon(mesa ? "mesa" : "juego", () => Retos.fijo(S.W, H)); if (!mesa) { limpia(ctx); if (!Retos.fondo(S.pw, S.ph)) Calle.dibuja(S.camR, S.W, S.pw, S.ph, S.t, S.dt); } S.gl = false; Retos.draw(delante, S.W, H, ELENCO); if (F3()) Figuras.lienzo.style.opacity = S.gl ? 1 : 0; return; }
