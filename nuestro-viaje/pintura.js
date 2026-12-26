@@ -3,7 +3,7 @@
 (() => {
 "use strict";
 const VH = 540, YO = 104, U = 1250 / 1920, TOP = -90, TILE_H = 967 * U, img = {};
-const load = (k, src) => new Promise(r => { const i = new Image(); i.onload = () => { img[k] = i; r(); }; i.onerror = () => r(); i.src = src; });
+const load = (k, src) => new Promise(r => { const i = new Image(); i.onload = () => { img[k] = i; r(); }; i.onerror = () => r(); i.src = (window.ROTULOS || {})[k] || src; });
 const ready = Promise.all([...["madrid", "noche", "granada-lejos", "granada-cerca", "barrio", "dolomitas", "casa", "barra", "sala"].map(k => load(k, `pintura/${k}.webp`)), ...["tronco", "zapato", "retrato", "rubio", "lola", "rubio3d", "lola3d", "rotulo-1", "rotulo-2", "rotulo-3"].map(k => load(k, `personajes/${k}.webp`))]);
 // wash: velo de luz al empezar y al acabar el capítulo. tint: luz de la escena sobre las figuras.
 const SC = {

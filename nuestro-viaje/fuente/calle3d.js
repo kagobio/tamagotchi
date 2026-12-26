@@ -49,7 +49,9 @@ function refleja(o, k) {
 /** Peatones: 16 posturas por persona. [archivo, metros por ciclo, segundos por ciclo, estatura] */
 const PEATON = [["f001", 1.6, 1.23, .97], ["m002", 1.5, 1.07, 1.02], ["f011", 1.46, 1.2, .96], ["m004", 1.21, 1.2, 1.01], ["f017", 1.6, 1.23, .98], ["m024", 1.21, 1.2, 1], ["f003", 1.46, 1.2, .95], ["m009", 1.5, 1.07, 1.03], ["f005", 1.6, 1.23, .97]];
 const CALLE = { madrid: { n: 9, d: [1.9, 6], tinte: [1, .97, .92] }, tribunal: { n: 7, d: [1.7, 4], tinte: [.5, .44, .62] }, moto: { n: 7, d: [5.4, 8], tinte: [.42, .39, .62] }, prosperidad: { n: 6, d: [1.8, 4], tinte: [.95, .93, .9] }, granada: { n: 5, d: [1.7, 3.2], tinte: [1, .9, .8] }, legazpi: { n: 7, d: [1.8, 5], tinte: [.98, .95, .9] } };
-const caras = new Map(), cara = n => { if (!caras.has(n)) caras.set(n, imagen(`escenas/gente/${n}.webp`).catch(() => { caras.delete(n); return null; })); return caras.get(n); };
+// (van dentro de un script: en una página aislada no se puede hacer textura de un archivo de imagen suelto)
+let gentio = null; const traeGente = () => gentio = gentio || new Promise((r, x) => { const s = document.createElement("script"); s.src = "escenas/gente.js"; s.onload = r; s.onerror = () => { gentio = null; x(); }; document.head.append(s); });
+const caras = new Map(), cara = n => { if (!caras.has(n)) caras.set(n, traeGente().then(() => imagen(GENTE[n])).catch(() => { caras.delete(n); return null; })); return caras.get(n); };
 function gente(id, sitio) {
   const g = CALLE[id]; if (!g) return; const S = document.createElement("canvas"); S.width = S.height = 64; const x = S.getContext("2d"), q = x.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, "rgba(8,6,16,.6)"); q.addColorStop(.5, "rgba(8,6,16,.3)"); q.addColorStop(1, "rgba(8,6,16,0)"); x.fillStyle = q; x.fillRect(0, 0, 64, 64); const som = textura(S);
   for (let i = 0; i < g.n; i++) { const [n, paso, seg, alto] = PEATON[(i * 2 + id.length) % PEATON.length], az = k => { const v = Math.sin((i + 1) * k + id.length) * 43758.5; return v - Math.floor(v); }; cara(n).then(im => {
