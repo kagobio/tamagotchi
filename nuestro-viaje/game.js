@@ -80,7 +80,10 @@ const tema = () => S.mode === "title" ? "estrellas" : CFG.capitulos[S.chap].tema
 
 /** Un visor puede enmarcar el juego (caja) o ponerle su barra encima sin avisar de los márgenes (bajo). */
 function encaje() {
-  const r = document.documentElement, movil = matchMedia("(pointer:coarse)").matches && innerWidth > innerHeight, corto = Math.min(screen.width, screen.height), marco = self !== top; r.classList.remove("caja"); r.removeAttribute("style"); if (!movil || !marco) return;
+  const r = document.documentElement, movil = matchMedia("(pointer:coarse)").matches && innerWidth > innerHeight, corto = Math.min(screen.width, screen.height), marco = self !== top; r.classList.remove("caja", "entera"); r.removeAttribute("style");
+  // Abierto desde el icono, iOS descuenta la barra de estado del alto aunque no se vea, y queda una franja abajo: manda la pantalla de verdad.
+  if (navigator.standalone && !marco) { const alto = innerWidth > innerHeight ? corto : Math.max(screen.width, screen.height), falta = alto - innerHeight; if (Math.abs(falta) < 90) { r.classList.add("entera"); r.style.setProperty("--alto", alto + "px"); } }
+  if (!movil || !marco) return;
   if (corto - innerHeight > 30) return r.classList.add("caja"); if (parseFloat(getComputedStyle(document.body).paddingTop) < 30) { r.style.setProperty("--st", "74px"); r.style.setProperty("--sl", "47px"); r.style.setProperty("--sr", "47px"); }
 }
 function resize() {
@@ -91,6 +94,7 @@ function nitidez() {
   S.q = Math.min(S.q || 2, devicePixelRatio || 1, 2); S.k = S.scale * S.q; if (window.Calle) Calle.q = Math.min(S.q, 1.6); for (const c of [cv, cv2]) { c.width = Math.round(S.pw * S.q); c.height = Math.round(S.ph * S.q); }
 }
 addEventListener("resize", resize); resize();
+if (navigator.standalone) { for (const e of ["orientationchange", "pageshow"]) addEventListener(e, () => [120, 450, 1000].forEach(t => setTimeout(resize, t))); addEventListener("scroll", () => { if (scrollY) scrollTo(0, 0); }); }
 
 function buildChapter(i) {
   S.chap = i; S.max = Math.max(S.max, i); const casa = CFG.capitulos[i].tema === "casa" && CFG.casa; WORLD = casa ? casa.largo : SC[CFG.capitulos[i].tema].world; S.gate.x = WORLD - 170;  const ch = CFG.capitulos[i], r = mk(97 + i * 31), n = ch.recuerdos.length;
@@ -255,6 +259,11 @@ addEventListener("pointerup", e => {
 function burst(x, y, n, c = "#ffeeb8") { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 150; S.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: .7 + Math.random() * .7, c }); } }
 
 // ───────────── Simulación ─────────────
+/** Cámara con inercia: arranca y frena suave, y al daros la vuelta espera un poco antes de recolocarse, sin barridos. */
+function camara(dt) {
+  const p = S.p, tope = Math.max(0, WORLD - S.W); if (S.hold > .35) S.lado = p.dir; S.lead = lerp(S.lead || .4, (S.lado || p.dir) > 0 ? .43 : .57, Math.min(1, dt * .6)); S.vs = lerp(S.vs || 0, S.v || 0, Math.min(1, dt * 3));
+  if (S.camP !== S.cam) S.cv = 0; const w = 3.3, x = clamp(p.x + S.vs * 2 / w - S.W * S.lead, 0, tope) - S.cam; S.cv = ((S.cv || 0) + w * w * x * dt) / (1 + 2 * w * dt + w * w * dt * dt); S.cam = S.camP = clamp(S.cam + S.cv * dt, 0, tope);
+}
 function follow(a, tx, dt, ease) { const dx = tx - a.x, v = clamp(dx * ease, -SPEED * 1.5, SPEED * 1.5); a.x += v * dt; const sp = Math.abs(v); if (sp > 8) a.dir = Math.sign(v); a.walk = lerp(a.walk, clamp(sp / SPEED, 0, 1), Math.min(1, dt * 10)); a.ph += dt * 11.6 * sp / SPEED; return sp; }
 /** En el primer capítulo va él solo. En el segundo, ella espera en el primer recuerdo hasta que él llega. */
 const espera = () => tema() === "tribunal" && S.orbs[0] && !S.orbs[0].got && !S.fin ? S.orbs[0].x + 78 - S.p.x : 0, solo = () => tema() === "madrid" || espera() > 1000;
@@ -284,14 +293,13 @@ function update(dt) {
   S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "reto") return Retos.update(dt); if (S.mode === "concierto") return Concierto.update(dt); if (S.mode === "mirador") return Lugares.mirador.update(dt, S.keys); if (S.mode === "title" || !S.orbs.length) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
   if (S.mode === "play") { if (S.pad) dir = S.pad; else if (S.keys.ArrowRight || S.keys.d) dir = 1; else if (S.keys.ArrowLeft || S.keys.a) dir = -1; else if (!S.tactil && S.ptr && performance.now() - S.ptr.t > 130) { const dx = S.ptr.x / S.scale + S.cam - p.x; if (Math.abs(dx) > 26) dir = Math.sign(dx); } }
   else if (S.auto && Math.abs(p.x - S.auto) > 12) dir = Math.sign(S.auto - p.x);
-  S.hold = dir && dir === S.hd ? (S.hold || 0) + dt : 0; S.hd = dir; S.run = lerp(S.run, S.hold > .4 && S.mode === "play" ? 1 : 0, Math.min(1, dt * 2.4)); const V = SPEED * (S.moto ? 2.5 : 1 + S.run * .85);
-  S.v = lerp(S.v || 0, dir * V, Math.min(1, dt * (S.moto ? 4 : 11))); S.dist += Math.abs(S.v) * dt; if (dir) p.dir = dir; p.x += S.v * dt; if (S.mode === "play") p.x = clamp(p.x, 70, WORLD - 60); p.walk = lerp(p.walk, Math.abs(S.v) / V, Math.min(1, dt * 12)); p.ph += Math.abs(S.v) * dt * Pintura.cadence(S.run); S.flip = clamp(S.flip + p.dir * dt * 11, -1, 1);
+  S.hold = dir && dir === S.hd ? (S.hold || 0) + dt : 0; S.hd = dir; S.run = 0; S.brio = lerp(S.brio || 0, S.hold > .5 && S.mode === "play" ? 1 : 0, Math.min(1, dt * 1.6)); const V = SPEED * (S.moto ? 2.1 : 1 + S.brio * .3); // andan a buen paso, sin echar a correr: a más velocidad el fondo marea
+  S.v = lerp(S.v || 0, dir * V, Math.min(1, dt * (S.moto ? 3 : 8))); S.dist += Math.abs(S.v) * dt; if (dir) p.dir = dir; p.x += S.v * dt; if (S.mode === "play") p.x = clamp(p.x, 70, WORLD - 60); p.walk = lerp(p.walk, Math.abs(S.v) / V, Math.min(1, dt * 12)); p.ph += Math.abs(S.v) * dt * Pintura.cadence(S.run); S.flip = clamp(S.flip + p.dir * dt * 11, -1, 1);
   if (!p.ground) { p.vy += 1720 * dt; p.y += p.vy * dt; if (p.y >= GROUND) { p.y = GROUND; p.ground = true; S.squash = .8; if (S.buf > 0) setTimeout(jump); for (let i = 0; i < 6; i++) S.parts.push({ x: p.x, y: GROUND, vx: (Math.random() - .5) * 120, vy: -20 - Math.random() * 30, life: .4, c: "rgba(255,245,225,.7)" }); } }
   follow(g, p.x - p.dir * 54, dt, 15); if (Math.abs(p.x - g.x) < 70) g.dir = p.dir; g.y = lerp(g.y, p.y, Math.min(1, dt * 11)); if (GROUND - g.y < .6) g.y = GROUND;
   if (S.home) { // los gatos juegan al escondite: al acercaros se agachan y asoman más adelante
     S.cats.forEach(c => { c.happy = Math.max(0, c.happy - dt); const near = Math.abs(c.x - p.x) < 105, last = c.at >= c.spots.length - 1; if (near && !last && !c.hide && S.mode === "play") { c.hide = .9; Snd.purr(); c.happy = .9; for (let i = 0; i < 4; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 24, y: catY(c) - 70, vx: (Math.random() - .5) * 24, vy: -40 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); } if (c.hide) { c.hide -= dt; if (c.hide <= .35) c.up = lerp(c.up, 0, Math.min(1, dt * 14)); if (c.hide <= 0) { c.hide = 0; c.at++; if (c.at < 2) c.x = c.spots[c.at]; else c.salto = .55; c.up = 0; } } else c.up = lerp(c.up, 1, Math.min(1, dt * 7)); if (c.at === 2) suelto(c, dt); }); vuela(dt); }
-  S.lead = lerp(S.lead || .4, p.dir > 0 ? .38 : .62, Math.min(1, dt * 1.6)); let mira = p.x + S.v * .35 - S.W * S.lead;
-  S.cam = clamp(lerp(S.cam, mira, Math.min(1, dt * 5)), 0, Math.max(0, WORLD - S.W));
+  camara(dt);
   for (const o of S.orbs) { o.ph += dt * 1.8; if (o.got) continue; o.a = Math.min(1, o.a + dt * 1.6); if (S.mode === "play" && Math.abs(o.x - p.x) < (S.moto ? 60 : 36)) { o.got = true; S.found++; S.foundSet.add(S.chap + ":" + o.k); hud(); store(); burst(o.x, o.y, 34); recuerdo(o); break; } }
   if (S.mode === "play") for (const o of S.orbs) { const d = o.x - p.x; if (!o.got && !o.avisado && o.m.antes && S.orbs.every(q => q.k >= o.k || q.got) && Math.abs(d) < (S.moto ? 900 : 430)) { o.avisado = 1; Voz.di(o.m.antes); } if (o.got && !o.dicho && !o.juego && Math.abs(d) < 40) { o.dicho = 1; Voz.di([...o.m.antes || [], ...o.m.voz || []]); } }
   if (S.mode === "play" || S.mode === "voz") Voz.update(dt);
@@ -395,8 +403,8 @@ $("tTitle").textContent = CFG.titulo; $("tSub").textContent = CFG.subtitulo; if 
 const q = new URLSearchParams(location.search);
 if (q.has("cap")) { document.fonts && document.fonts.load("800 17px Nunito").catch(() => {}); const n = clamp(+q.get("cap"), 0, LAST); S.foundSet.clear(); hide("title"); S.mode = "carga"; trae(CFG.capitulos[n].tema).then(() => { S.mode = "play"; buildChapter(n); show("hud"); show("mute"); show("mapBtn"); S.p.x = +(q.get("x") || 190); S.g.x = S.p.x - 56; S.cam = clamp(S.p.x - S.W * .4, 0, WORLD - S.W); }); }
 window.__nv = S; const letras = document.fonts ? Promise.race([Promise.all(["900 20px Nunito", "800 20px Nunito", '400 20px "Young Serif"', "400 20px Rotulador"].map(f => document.fonts.load(f))).catch(() => {}), wait(2500)]) : 0; Promise.all([letras, Pintura.ready, Lugares.ready, window.Figuras && Figuras.ready]).then(start); function start() { if (window.Calle && Calle.ok) { Calle.lienzo.className = "calle"; st.insertBefore(Calle.lienzo, $("mundo")); } resize(); /* las pinturas ya están: monta el escenario si se abrió antes de tiempo */ if (F3()) { Figuras.lienzo.classList.add("gl"); st.insertBefore(Figuras.lienzo, cv2); if (S.orbs.length) Figuras.luz(...SC[tema()].tint); }
-let media = 16, espera = 0, last = performance.now(), failed = "";
-(function loop(now) { const real = now - last, dt = clamp(real / 1000, 0, .05); last = now; media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && Escena.tres && Calle.ligera()) espera = 0; else if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); if (S.q <= 1 && window.Calle && Calle.alivia) { S.justo = true; Calle.alivia(); } espera = 0; }
+let ritmo = 1 / 60, debe = 0, media = 16, espera = 0, last = performance.now(), failed = "";
+(function loop(now) { const real = now - last, r = clamp(real / 1000, 0, .05); last = now; ritmo += (r - ritmo) * .15; debe = clamp(debe + r - ritmo, -.03, .03); const dt = Math.max(0, ritmo + debe * .12); debe -= debe * .12; // paso regular aunque algún fotograma llegue tarde media += (Math.min(real, 100) - media) * .04; espera += dt; if (espera > 2 && media > 21 && Escena.tres && Calle.ligera()) espera = 0; else if (espera > 2 && media > 21 && S.q > 1) { S.q = Math.max(1, S.q - .34); nitidez(); if (S.q <= 1 && window.Calle && Calle.alivia) { S.justo = true; Calle.alivia(); } espera = 0; }
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
   S.dt = dt; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
 /** Lo que no está en el repositorio (historia, fotos, personajes) también se guarda para jugar sin conexión. */
