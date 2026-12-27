@@ -248,7 +248,7 @@ addEventListener("pointerup", e => {
   const x = q.x / S.scale + S.cam, y = q.y / S.scale - YO;
   const o = S.orbs.find(o => o.juego && o.got && Math.hypot(x - o.x, (y - o.y + 60) * .7) < 90 && Math.abs(S.p.x - o.x) < 420); if (o) return repetir(o);
   if (Lugares.toca(x, y, S.p.x)) return;
-  const gg = S.home && S.angel; if (gg && gg.a > .5 && Math.hypot(gg.x - x, gg.y - 8 - y) < 62) { gg.mimo = 2.4; Snd.purr(); for (let i = 0; i < 7; i++) S.parts.push({ x: gg.x + (Math.random() - .5) * 60, y: gg.y - 40, vx: (Math.random() - .5) * 30, vy: -34 - Math.random() * 30, life: 1.5, heart: 1, c: "#ff8fa3" }); return; }
+  const gg = S.home && S.angel; if (gg && gg.a > .5 && Math.hypot(gg.x - x, gg.y - y) < 50) { gg.mimo = 2.4; Snd.purr(); if (CFG.casa.angel.nombre) hint(CFG.casa.angel.nombre, 1600); for (let i = 0; i < 7; i++) S.parts.push({ x: gg.x + (Math.random() - .5) * 44, y: gg.y - 26, vx: (Math.random() - .5) * 30, vy: -34 - Math.random() * 30, life: 1.5, heart: 1, c: "#ff8fa3" }); return; }
   const c = S.home && S.cats.find(c => c.up > .5 && Math.hypot(c.x - x, catY(c) - 34 - y) < 52); if (c) { c.happy = 2.2; Snd.purr(); if (CFG.gatos) hint(CFG.gatos[c.old], 1600); for (let i = 0; i < 5; i++) S.parts.push({ x: c.x + (Math.random() - .5) * 20, y: catY(c) - 70, vx: (Math.random() - .5) * 20, vy: -34 - Math.random() * 26, life: 1.3, heart: 1, c: "#ff8fa3" }); return; }
   if (!S.tactil) jump();
 });
@@ -268,21 +268,17 @@ function suelto(c, dt) {
 }
 const SOFA = 60;
 /** El gatito con alas: baja cuando ya estáis los cuatro y os sigue por el aire, siempre un poco por detrás. */
-const alado = CFG.casa && CFG.casa.angel ? Object.assign(new Image(), { src: CFG.casa.angel }) : null;
+const alado = CFG.casa && CFG.casa.angel ? Object.assign(new Image(), { src: CFG.casa.angel.hoja }) : null;
 function vuela(dt) {
   const p = S.p, q = S.angel; if (!alado || !alado.naturalWidth || !S.cats.every(c => c.at === 2)) return;
-  const tx = clamp(p.x - p.dir * 275, S.cam + 84, S.cam + S.W - 84), ty = GROUND - 176 - Math.sin(S.t * 1.15) * 13;
+  const tx = clamp(p.x - p.dir * 275, S.cam + 84, S.cam + S.W - 84), ty = GROUND - 172 - Math.sin(S.t * 1.15) * 11;
   if (!q) { S.angel = { x: tx, y: GROUND - 520, a: 0, dir: 1, mimo: 0, v: 0, chis: 0 }; Snd.chime(4); setTimeout(() => Snd.chime(7), 260); return; }
   const v = clamp((tx - q.x) * 1.9, -SPEED * 1.8, SPEED * 1.8); q.v = lerp(q.v, v, Math.min(1, dt * 3)); q.x = clamp(q.x + q.v * dt, S.cam - 110, S.cam + S.W + 110); q.y = lerp(q.y, ty, Math.min(1, dt * 1.3)); q.a = Math.min(1, q.a + dt * .7); q.mimo = Math.max(0, q.mimo - dt); q.dir = lerp(q.dir, clamp(q.v / 120, -1, 1), Math.min(1, dt * 4)); q.ala = (q.ala || 0) + dt * (5.2 + Math.abs(q.v) * .012 + (q.mimo ? 4 : 0));
-  q.chis -= dt; if (q.chis <= 0) { q.chis = .16; S.parts.push({ x: q.x + (Math.random() - .5) * 74, y: q.y + 26 + Math.random() * 22, vx: (Math.random() - .5) * 12, vy: 10 + Math.random() * 16, life: 1.1, c: "rgba(255,226,150,.9)" }); }
+  q.chis -= dt; if (q.chis <= 0) { q.chis = .3; S.parts.push({ x: q.x + (Math.random() - .5) * 40, y: q.y + 16 + Math.random() * 12, vx: (Math.random() - .5) * 12, vy: 10 + Math.random() * 16, life: 1.1, c: "rgba(255,226,150,.9)" }); }
 }
-function ala(c, s, k) { // una fila de plumas largas y otra de cortas, abiertas en abanico desde el hombro
-  c.save(); c.scale(s, 1); c.translate(11, -46); c.rotate(-.18 - k * .5); for (const [n, l0, l1, w, col, bor] of [[8, 62, 34, 8.5, "#f4f1ea", "rgba(150,146,160,.55)"], [6, 38, 24, 7.5, "#ffffff", "rgba(170,166,178,.5)"]]) for (let i = n - 1; i >= 0; i--) { const u = i / (n - 1), a = -.62 + u * (1.35 - k * .25), l = lerp(l0, l1, u); c.save(); c.rotate(a); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(l * .45, -w * .95, l, -w * .12); c.quadraticCurveTo(l * .98, w * .55, l * .72, w * .62); c.quadraticCurveTo(l * .3, w * .6, 0, 0); c.fillStyle = col; c.fill(); c.strokeStyle = bor; c.lineWidth = .9; c.stroke(); c.restore(); } c.restore();
-}
-function angel() {
-  const q = S.angel; if (!q) return; const h = 104, w = h * alado.naturalWidth / alado.naturalHeight, k = Math.sin(q.ala || 0); ctx.save(); ctx.translate(q.x, q.y - k * 3); ctx.save(); ctx.globalCompositeOperation = "lighter"; glow(ctx, 0, -8, 118, "#ffe2a0", (.34 + .3 * Math.min(1, q.mimo)) * q.a); ctx.restore();
-  ctx.globalAlpha = q.a; ctx.rotate(q.dir * .13); ala(ctx, 1, k); ala(ctx, -1, k); ctx.drawImage(alado, -w / 2, -h * .62, w, h);
-  ctx.strokeStyle = "rgba(255,214,110,.95)"; ctx.lineWidth = 3; ctx.shadowColor = "#ffd978"; ctx.shadowBlur = 10; ctx.beginPath(); ctx.ellipse(0, -h * .62 - 9 + Math.sin(S.t * 2) * 1.5, 17, 4.6, 0, 0, 7); ctx.stroke(); ctx.restore();
+function angel() { // hoja de 6 x 4: doce posturas mirando a la derecha y doce a la izquierda, para que cada ojo siga en su sitio
+  const q = S.angel; if (!q) return; if (Math.abs(q.v) > 24) q.mira = q.v < 0 ? 1 : 0; const w = alado.naturalWidth / 6, i = Math.floor((q.ala || 0) / 6.2832 * 12) % 12, h = 84; ctx.save(); ctx.translate(q.x, q.y + Math.cos(q.ala || 0) * 2); ctx.globalCompositeOperation = "lighter"; glow(ctx, 0, 0, 64, "#ffe2a0", (.2 + .3 * Math.min(1, q.mimo)) * q.a); ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = q.a; ctx.rotate(q.dir * .1); ctx.drawImage(alado, i % 6 * w, ((i / 6 | 0) + (q.mira ? 2 : 0)) * w, w, w, -h / 2, -h / 2, h, h); ctx.restore();
 }
 function update(dt) {
   S.t += dt; if (S.mode === "juego") return Takos.update(dt); if (S.mode === "reto") return Retos.update(dt); if (S.mode === "concierto") return Concierto.update(dt); if (S.mode === "mirador") return Lugares.mirador.update(dt, S.keys); if (S.mode === "title" || !S.orbs.length) return; const p = S.p, g = S.g; let dir = 0; S.squash = lerp(S.squash || 0, 0, Math.min(1, dt * 9)); S.buf = Math.max(0, (S.buf || 0) - dt);
@@ -404,7 +400,7 @@ let media = 16, espera = 0, last = performance.now(), failed = "";
   const juega = S.mode === "play"; if (juega !== S.juega) { S.juega = juega; document.body.classList.toggle("juega", juega); if (!juega) dedo(0); } if (juega && S.tactil) { const o = jugable(), u = o ? Retos.nombre(o.juego) : Lugares.cerca(S.p.x) || ""; if (u !== S.uso) { S.uso = u; $("padUse").classList.toggle("on", !!u); $("padUse").setAttribute("aria-label", u); } }
   S.dt = dt; try { update(dt); render(); } catch (e) { if (failed !== e.message) console.error(failed = e.message, e.stack); } requestAnimationFrame(loop); })(last); }
 /** Lo que no está en el repositorio (historia, fotos, personajes) también se guarda para jugar sin conexión. */
-function propios() { const l = new Set(["historia.js", ...Cancion.todas(), ...Object.values(CFG.escenas || {}), ...(CFG.casa && CFG.casa.angel ? [CFG.casa.angel] : [])]); performance.getEntriesByType("resource").forEach(e => { const u = e.name.split("?")[0]; if (/\/(personajes|fotos|canciones)\//.test(u)) l.add(u); }); CFG.capitulos.forEach(c => { if (c.mini) l.add(c.mini); c.recuerdos.forEach(m => m.foto && l.add(m.foto)); if (c.chat && c.chat.foto) l.add(c.chat.foto); }); (CFG.portada || []).forEach(u => l.add(u)); return [...l]; }
+function propios() { const l = new Set(["historia.js", ...Cancion.todas(), ...Object.values(CFG.escenas || {}), ...(CFG.casa && CFG.casa.angel ? [CFG.casa.angel.hoja] : [])]); performance.getEntriesByType("resource").forEach(e => { const u = e.name.split("?")[0]; if (/\/(personajes|fotos|canciones)\//.test(u)) l.add(u); }); CFG.capitulos.forEach(c => { if (c.mini) l.add(c.mini); c.recuerdos.forEach(m => m.foto && l.add(m.foto)); if (c.chat && c.chat.foto) l.add(c.chat.foto); }); (CFG.portada || []).forEach(u => l.add(u)); return [...l]; }
 /** Abierto en el navegador del móvil (por ejemplo, desde el NFC): primero, cómo dejarlo como app. */
 function instala() {
   const app = navigator.standalone || ["fullscreen", "standalone"].some(m => matchMedia(`(display-mode:${m})`).matches), movil = matchMedia("(pointer:coarse)").matches; let no = 0; try { no = sessionStorage.getItem("nv-aqui"); } catch (e) {}
